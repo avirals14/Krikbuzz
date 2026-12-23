@@ -1,16 +1,32 @@
+# Dependencies, tools and generated output
 node_modules/
+.tools/
+.npm/
+.vite/
 dist/
 coverage/
+
+# Local configuration and secrets
 .env*
 !.env.example
-*.log
 *.key
 *.pem
+*.pfx
+*.p12
+
+# Logs and database backups
+*.log
 *.sql.gz
 *.dump
-.DS_Store
-.vscode/
+dump.rdb
 
-Krikbuzz-Phase-0.zip
-node-v24.24.0-win-x64.zip
-.tools/
+# Editor and OS files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Project exports and local Node downloads
+/Krikbuzz-Phase*.zip
+/Krikbuzz-Phase*-review/
+/node-v*-win-*.zip
