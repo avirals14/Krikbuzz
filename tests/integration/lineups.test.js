@@ -30,6 +30,10 @@ test('upgrade original Phase 1 data and roll back failed DDL', databaseOptions, 
   await db.query(`UPDATE matches SET last_seq = 4294967296;
     INSERT INTO users (name,email,password_hash,role) VALUES ('Fixture','fixture@example.com','fixture-hash','admin')`);
   const before = await snapshot(db);
+  for (const match of before.matches) match.next_delivery_at = null;
+  for (const cycle of before.cycles) {
+    Object.assign(cycle, { status: 'scheduled', result: null, completed_at: null });
+  }
   await writeFile(new URL('002_failure.sql', source), 'CREATE TABLE marker(id int); SELECT 1/0;');
   await assert.rejects(migrate(db, source), { code: '22012' });
   assert.equal((await db.query("SELECT to_regclass('marker') AS marker")).rows[0].marker, null);

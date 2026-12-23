@@ -20,6 +20,7 @@ export async function fixtureInput(client, cycleId) {
     JOIN match_cycles c ON c.id = mp.cycle_id JOIN matches m ON m.id = c.match_id
     WHERE c.id = $1`, [cycleId]);
   const { home_team_id, away_team_id, last_seq } = rows[0];
-  const team = id => teamFromRows(rows.filter(p => p.team_id === id));
+  const team = id => teamFromRows(rows.filter(p => p.team_id === id)
+    .map(({ last_seq, home_team_id, away_team_id, ...player }) => player));
   return { home: team(home_team_id), away: team(away_team_id), seq: toSequence(last_seq) };
 }

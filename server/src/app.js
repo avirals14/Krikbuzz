@@ -1,3 +1,4 @@
+import { matchesRouter } from './simulation/routes.js';
 import express from 'express';
 import { createServer } from 'node:http';
 import { createAuthRouter } from './auth/routes.js';
@@ -13,9 +14,11 @@ export function createApp({ pool = createPool(), jwtSecret = process.env.JWT_SEC
   });
   app.use(express.json({ limit: '16kb' }));
   app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
+  app.use('/api/matches', matchesRouter({ pool, jwtSecret }));
   app.use('/api/auth', createAuthRouter({ pool, jwtSecret }));
   app.use((_req, res) => res.status(404).json({ error: { code: 'NOT_FOUND' } }));
   app.use((error, _req, res, _next) => {
+    if (res.headersSent) return _next(error);
     if (error.type === 'entity.parse.failed' || error.type === 'entity.too.large') {
       return res.status(error.type === 'entity.too.large' ? 413 : 400)
         .json({ error: { code: 'INVALID_BODY' } });
