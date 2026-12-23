@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { WebSocket } from 'ws';
 import { spawn } from 'node:child_process';
 import { setTimeout as wait } from 'node:timers/promises';
 import pg from 'pg';
@@ -143,6 +144,19 @@ test('admin REST, replay across fixtures, historical scorecards and durable even
   assert.equal(transitions,4);
   const {balls} = await (await api('/balls?since=0')).json();
   assert.equal(balls.length,previous.seq);
+  const socket = new WebSocket('ws://127.0.0.1:'+server.address().port+'/ws?matchId=demo&since=0');
+  const streamed = [];
+  try {
+    await new Promise((resolve,reject)=>{
+      const timeout = setTimeout(()=>reject(new Error('Replay timeout')),5000);
+      socket.on('error',reject);
+      socket.on('message',data=>{
+        streamed.push(JSON.parse(data));
+        if (streamed.length===balls.length) { clearTimeout(timeout); resolve(); }
+      });
+    });
+    assert.deepEqual(streamed,balls);
+  } finally { socket.terminate(); }
   assert.deepEqual(first,balls[0]);
   const events = await db.query("SELECT payload FROM outbox_events WHERE type='ball' AND published_at IS NULL ORDER BY position");
   assert.deepEqual(events.rows.map(r=>r.payload),balls);

@@ -1,3 +1,4 @@
+import { attachHub } from './realtime/hub.js';
 import { matchesRouter } from './simulation/routes.js';
 import express from 'express';
 import { createServer } from 'node:http';
@@ -29,6 +30,9 @@ export function createApp({ pool = createPool(), jwtSecret = process.env.JWT_SEC
   return app;
 }
 
-export function createAppServer(options) {
-  return createServer(createApp(options));
+export function createAppServer(options = {}) {
+  const pool = options.pool ?? createPool();
+  const server = createServer(createApp({...options,pool}));
+  server.hub = attachHub(server,pool,options.realtime);
+  return server;
 }
