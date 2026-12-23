@@ -1,6 +1,18 @@
 import pg from 'pg';
 
-// Creating a pool does not connect until a query is made.
+function setting(name, fallback, max) {
+  const raw = process.env[name] ?? String(fallback);
+  if (!/^[1-9]\d*$/.test(raw) || Number(raw) > max) throw new Error('Invalid ' + name);
+  return Number(raw);
+}
+
 export function createPool(connectionString = process.env.DATABASE_URL) {
-  return new pg.Pool({ connectionString, connectionTimeoutMillis: 5000 });
+  const pool = new pg.Pool({
+    connectionString,
+    max: setting('PG_POOL_MAX', 10, 500),
+    connectionTimeoutMillis: setting('PG_CONNECT_TIMEOUT_MS', 5000, 300000),
+    idleTimeoutMillis: setting('PG_IDLE_TIMEOUT_MS', 30000, 3600000)
+  });
+  pool.on('error', () => console.error('Unexpected idle PostgreSQL client failure'));
+  return pool;
 }

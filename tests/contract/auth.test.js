@@ -1,33 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { readdir } from 'node:fs/promises';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import express from 'express';
-import pg from 'pg';
+import { isolatedPool, databaseOptions } from '../database.js';
 import jwt from 'jsonwebtoken';
 import { createAppServer } from '../../server/src/app.js';
 import { authenticate, requireAdmin } from '../../server/src/auth/tokens.js';
-import { migrate, seed } from '../../server/src/db/migrate.js';
+import { directory, migrate, seed } from '../../server/src/db/migrate.js';
 
-const url = process.env.TEST_DATABASE_URL;
 const secret = 'test-only-' + 'x'.repeat(40);
 
-test('isolated PostgreSQL: migrations, seeds and authentication', { skip: !url && 'Set TEST_DATABASE_URL to run integration tests' }, async t => {
-  const database = decodeURIComponent(new URL(url).pathname.slice(1));
-  assert.match(database, /^[a-zA-Z0-9_]+_test$/, 'Use a dedicated database ending in _test');
-  const schema = 'test_' + randomUUID().replaceAll('-', '');
-  const control = new pg.Pool({ connectionString: url });
-  let pool, server, guardServer, created = false;
+test('isolated PostgreSQL: migrations, seeds and authentication', databaseOptions, async t => {
+  const pool = await isolatedPool(t);
+  let server, guardServer;
   try {
-    const actual = await control.query('SELECT current_database() AS name');
-    assert.equal(actual.rows[0].name, database);
-    await control.query('CREATE SCHEMA ' + schema);
-    created = true;
-    pool = new pg.Pool({ connectionString: url, options: '-c search_path=' + schema });
     await Promise.all([migrate(pool), migrate(pool)]);
     await migrate(pool);
-    assert.equal((await pool.query('SELECT count(*)::int AS n FROM schema_migrations')).rows[0].n, 1);
+    const files = (await readdir(directory)).filter(f => /^\d+_.*\.sql$/.test(f)).sort();
+    const applied = await pool.query('SELECT name FROM schema_migrations ORDER BY name');
+    assert.deepEqual(applied.rows.map(row => row.name), files);
     const ledger = (await pool.query('SELECT name, checksum FROM schema_migrations')).rows[0];
     await pool.query('UPDATE schema_migrations SET checksum = $1 WHERE name = $2', ['changed', ledger.name]);
     try {
@@ -66,6 +59,14 @@ test('isolated PostgreSQL: migrations, seeds and authentication', { skip: !url &
       assert.equal((await request('/api/auth/signup', { ...credentials, password: 'x' })).status, 400);
       assert.equal((await request('/api/auth/signup', { ...credentials, password: '界'.repeat(25) })).status, 400);
     });
+    await t.test('malformed and oversized JSON', async () => {
+      for (const [body, status] of [['{', 400], [JSON.stringify({ text: 'x'.repeat(17000) }), 413]]) {
+        const response = await fetch(base + '/api/auth/signup', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body
+        });
+        assert.equal(response.status, status);
+      }
+    });
     let token, user;
     await t.test('concurrent normalized signups create exactly one fan', async () => {
       const results = await Promise.all([
@@ -86,6 +87,15 @@ test('isolated PostgreSQL: migrations, seeds and authentication', { skip: !url &
       assert.deepEqual((await request('/api/auth/me', undefined, token)).data.user, user);
       assert.equal((await request('/api/auth/me')).status, 401);
       assert.equal((await request('/api/auth/me', undefined, token + 'x')).status, 401);
+      for (const authorization of ['Bearer', 'Basic ' + token, 'Bearer ' + token + ' extra']) {
+        assert.equal((await fetch(base + '/api/auth/me', { headers: { authorization } })).status, 401);
+      }
+      for (const override of [{ issuer: 'other' }, { audience: 'other' }]) {
+        const wrong = jwt.sign({}, secret, {
+          subject: user.id, issuer: 'krikbuzz', audience: 'krikbuzz-api', expiresIn: 60, ...override
+        });
+        assert.equal((await request('/api/auth/me', undefined, wrong)).status, 401);
+      }
       const expired = jwt.sign({}, secret, { subject: user.id, issuer: 'krikbuzz', audience: 'krikbuzz-api', expiresIn: -1 });
       assert.equal((await request('/api/auth/me', undefined, expired)).status, 401);
     });
@@ -102,11 +112,13 @@ test('isolated PostgreSQL: migrations, seeds and authentication', { skip: !url &
       await pool.query("UPDATE users SET role = 'fan' WHERE id = $1", [user.id]);
       assert.equal((await guard()).status, 403);
     });
+    await t.test('deleted user loses access', async () => {
+      await pool.query('DELETE FROM users WHERE id = $1', [user.id]);
+      assert.equal((await request('/api/auth/me', undefined, token)).status, 401);
+    });
   } finally {
     if (server) await new Promise(resolve => server.close(resolve));
     if (guardServer) await new Promise(resolve => guardServer.close(resolve));
-    if (pool) await pool.end();
-    if (created) await control.query('DROP SCHEMA ' + schema + ' CASCADE');
-    await control.end();
+
   }
 });

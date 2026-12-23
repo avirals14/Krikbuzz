@@ -1,7 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 
-const directory = new URL('./migrations/', import.meta.url);
+export const directory = new URL('./migrations/', import.meta.url);
 
 export async function transaction(pool, work) {
   const client = await pool.connect();
@@ -18,8 +18,8 @@ export async function transaction(pool, work) {
   }
 }
 
-export async function migrate(pool) {
-  const files = (await readdir(directory)).filter(f => /^\d+_.*\.sql$/.test(f)).sort();
+export async function migrate(pool, source = directory) {
+  const files = (await readdir(source)).filter(f => /^\d+_.*\.sql$/.test(f)).sort();
   return transaction(pool, async client => {
     // Serialize migrations and seeds across processes.
     await client.query('SELECT pg_advisory_xact_lock(72419831)');
@@ -28,7 +28,7 @@ export async function migrate(pool) {
     )`);
     for (const name of files) {
       // Keep checksums stable across Windows and Linux checkouts.
-      const sql = (await readFile(new URL(name, directory), 'utf8')).replace(/\r\n/g, '\n');
+      const sql = (await readFile(new URL(name, source), 'utf8')).replace(/\r\n/g, '\n');
       const checksum = createHash('sha256').update(sql).digest('hex');
       const { rows } = await client.query('SELECT checksum FROM schema_migrations WHERE name = $1', [name]);
       if (rows[0]) {

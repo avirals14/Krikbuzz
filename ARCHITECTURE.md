@@ -1,6 +1,6 @@
 # Architecture
 
-## Phase 1
+## Phase 1.1
 
 ```mermaid
 flowchart TD
@@ -33,6 +33,14 @@ erDiagram
 ```
 
 `matches.slug` identifies the stable demo; `last_seq` cannot be negative. A deferred composite foreign key ensures the current cycle belongs to the same match. Players belong to teams; the lineup references the matching team and player. Seeds use stable IDs and conflict handling, and do not reset an active cycle or sequence. Migrations and seeds take a transaction advisory lock. The migration ledger records file checksums and rejects changes to applied migrations.
+
+### Lineups and sequence values
+
+Each player has a default slot and seven ratings from 1 to 100. The initial values combine role baselines with deterministic UUID bytes. The seed treats bowlers and all-rounders as eligible bowlers. Fixture batting order is independent of the player default.
+
+A trigger copies the two participating team IDs into each selection. A composite foreign key keeps the pair synchronized on fixture changes. A membership check rejects a change that would strand a selected player. The original team/player foreign key remains in force. This duplicates two UUIDs per selection to enforce integrity under concurrent writes. Unique slots 1–11 cap each side at eleven. Call `validateLineup(client, cycleId)` before starting a match or innings inside the transaction that locks the fixture and prevents concurrent lineup changes. Draft selections may be incomplete.
+
+The pg driver returns BIGINT as text. Use `toSequence` at the JavaScript boundary. It rejects values beyond Number.MAX_SAFE_INTEGER. Future increments must be atomic inside PostgreSQL transactions using `UPDATE matches SET last_seq = last_seq + 1 WHERE id = $1 RETURNING last_seq` alongside the delivery write. Convert before commit so an unsafe value rolls back.
 
 ### Trade-offs
 

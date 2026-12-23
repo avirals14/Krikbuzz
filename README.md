@@ -1,6 +1,6 @@
 # Krikbuzz Live
 
-Mobile-first cricket match centre. Phase 1 provides the PostgreSQL schema, repeatable seed data and authentication. The public health endpoint is available; simulation, match APIs, sockets, UI, AI and deployment are planned for later phases.
+Mobile-first cricket match centre. Phase 1.1 provides the PostgreSQL schema, repeatable seed data and authentication. The public health endpoint is available; simulation, match APIs, sockets, UI, AI and deployment are planned for later phases.
 
 ## Requirements
 
@@ -38,6 +38,12 @@ docker compose down
 
 This retains named data volumes. Removing volumes deletes local data; no volume removal is needed for normal teardown.
 
+## Upgrading Phase 1
+
+With the database running, run `npm ci`, `npm run db:migrate` and then `npm run db:seed`. Migration 002 adds player ratings and enforces fixture membership and batting order. Reseeding assigns distinct fictional names to the original 88 player IDs. It leaves existing lineups and match progress intact. An invalid legacy selection (third team or more than eleven per side) will abort migration. Review that fixture before retrying.
+
+Optional pool settings are positive integers. `PG_POOL_MAX` defaults to 10 (maximum 500), `PG_CONNECT_TIMEOUT_MS` to 5000 (maximum 300000) and `PG_IDLE_TIMEOUT_MS` to 30000 (maximum 3600000). Idle client failures emit a fixed message without error details.
+
 ## Authentication
 
 POST JSON to `/api/auth/signup` with `email`, `password`, and `name`. Signup creates a fan and returns `{token,user}`. POST `email` and `password` to `/api/auth/login` for the same response. Send `Authorization: Bearer <token>` to `GET /api/auth/me`, which returns `{user}`. Tokens expire after one hour. Email is trimmed and lowercased; passwords must contain at least eight characters and at most 72 UTF-8 bytes. Duplicate emails return 409, invalid input 400 and invalid credentials or tokens 401.
@@ -46,7 +52,7 @@ There are no shared test accounts. Sign up with a local test email and password.
 
 ## Tests
 
-`npm test` runs the health contract and PostgreSQL integration suite. The integration suite is skipped unless `TEST_DATABASE_URL` is set. Create a separate local test database:
+`npm test` discovers *.test.js recursively under tests/unit, tests/integration and tests/contract on Node 24. Keep load tests and benchmarks outside these directories. Database tests are skipped unless `TEST_DATABASE_URL` is set. Create a separate local test database:
 
 ```powershell
 docker compose exec postgres createdb -U krikbuzz krikbuzz_test
@@ -70,3 +76,4 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for boundaries and trade-offs, and [AGENT
 - 23 December 2026 — Codex prepared the Phase 0 workspace and project instructions.
 - 23 December 2026 — Codex implemented Phase 1 schema, authentication, integration tests and setup documentation.
 - 23 December 2026 — Codex installed the locked npm dependencies and verified Phase 1 with Node 24.24.0, PostgreSQL 16 and Redis in an isolated Compose project. The full test suite and local admin provisioning smoke checks passed. See [Phase 1 verification](docs/PHASE-1-VERIFICATION.md).
+- 23 December 2026 — Codex applied the Phase 1.1 review, patched Zod and semver, added lineup constraints and ratings, and verified fresh and legacy data with isolated PostgreSQL. See [verification](docs/PHASE-1.1-VERIFICATION.md).
