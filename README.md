@@ -1,25 +1,71 @@
 # Krikbuzz Live
 
-Mobile-first cricket match centre for India AI Open Round 2. Phase 0 provides an npm workspace and a working public health endpoint. The client workspace is empty. Authentication, simulation, streaming, AI and hosting are pending. No test accounts exist yet.
+Mobile-first cricket match centre. Phase 1 provides the PostgreSQL schema, repeatable seed data and authentication. The public health endpoint is available; simulation, match APIs, sockets, UI, AI and deployment are planned for later phases.
 
-## Local start
+## Requirements
 
-Use Node.js 24. From the directory containing this file run
+- Node.js 24 (project-local Windows copy may be placed in `.tools/node24`) and npm.
+- Docker with Compose and the `postgres:16` and `redis:7-alpine` images for the documented local services.
+- npm dependencies are pinned in `server/package.json` and `package-lock.json`. Install with `npm ci` when network access and installation are approved. The built-in Node test runner and fetch provide test tooling.
 
-```sh
+## Windows PowerShell setup
+
+If using the project-local Node copy, prepend it to the current shell only:
+
+```powershell
+$env:Path = "$PWD\.tools\node24;$env:Path"
+node --version
+npm --version
 npm ci
-npm test
+Copy-Item .env.example .env
+```
+
+Edit `.env`: replace the PostgreSQL password in both `POSTGRES_PASSWORD` and `DATABASE_URL`, and set a random `JWT_SECRET` of at least 32 bytes. URL-encode special characters in the URL password. Generate a secret with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`. Keep the file private and outside Git.
+
+```powershell
+docker compose up -d --pull never
+docker compose ps
+npm run db:migrate
+npm run db:seed
 npm start
 ```
 
-Open http://localhost:3000/api/health and expect {"status":"ok"}. Stop with Ctrl+C. To override the port, copy .env.example to .env and change PORT.
+The images must already be present for `--pull never`. If missing, obtain the approved images before starting. Open `http://localhost:3000/api/health`; it returns exactly `{"status":"ok"}`. Stop the server with Ctrl+C.
 
-## Continuing in Codex
+```powershell
+docker compose down
+```
 
-Open this directory in Codex and ask it to execute docs/PHASE-1.md. AGENTS.md contains the contract and design constraints. See ARCHITECTURE.md for the target system.
+This retains named data volumes. Removing volumes deletes local data; no volume removal is needed for normal teardown.
 
-If working from the ZIP, the archive contains source only. Initialize a fresh repository with git init -b main after extraction, review git status and commit the baseline before continuing. Keep real commits as you work. Use a fresh public repository for submission and keep the deployed URL operational through 31 January 2027. Submission closes 27 December 2026 at 11:59 PM IST.
+## Authentication
+
+POST JSON to `/api/auth/signup` with `email`, `password`, and `name`. Signup creates a fan and returns `{token,user}`. POST `email` and `password` to `/api/auth/login` for the same response. Send `Authorization: Bearer <token>` to `GET /api/auth/me`, which returns `{user}`. Tokens expire after one hour. Email is trimmed and lowercased; passwords must contain at least eight characters and at most 72 UTF-8 bytes. Duplicate emails return 409, invalid input 400 and invalid credentials or tokens 401.
+
+There are no shared test accounts. Sign up with a local test email and password. To provision a local admin, set `ADMIN_EMAIL`, `ADMIN_NAME` and `ADMIN_PASSWORD` in the environment or private `.env`, then run `npm run admin:create`. Remove those values afterwards. Repeating the command for an existing admin leaves it unchanged; an existing fan is never promoted. Admin privileges are read from the database on each authenticated request.
+
+## Tests
+
+`npm test` runs the health contract and PostgreSQL integration suite. The integration suite is skipped unless `TEST_DATABASE_URL` is set. Create a separate local test database:
+
+```powershell
+docker compose exec postgres createdb -U krikbuzz krikbuzz_test
+```
+
+Set `TEST_DATABASE_URL` in the private `.env` to the URL of that database, using the local password, then run `npm test`. The suite requires a database name ending in `_test`, creates a random schema, and drops only that schema after the run. It exercises migrations, repeated seeds, concurrent signup, login, tokens and the admin guard. CI supplies its own PostgreSQL and Redis services.
+
+## Feature status
+
+| Feature | Status |
+| --- | --- |
+| Health, Express app factory | Implemented |
+| SQL migrations, seed, local admin provisioning | Implemented |
+| Signup, login, current user, server role guard | Implemented |
+| Match simulation, predictions, streaming, chat, AI, UI | Later phases |
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for boundaries and trade-offs, and [AGENTS.md](AGENTS.md) for the evaluator contract.
 
 ## AI usage log
 
-23 December 2026 — Codex prepared the workspace, Node health endpoint, local tests, CI definition, architecture notes and project prompts from the supplied competition brief. Local checks are recorded separately from hosted checks. Update this section after each phase.
+- 23 December 2026 — Codex prepared the Phase 0 workspace and project instructions.
+- 23 December 2026 — Codex implemented Phase 1 schema, authentication, integration tests and setup documentation. Local SQL was checked in a disposable PostgreSQL 16 container; full Node tests require the npm dependencies to be installed.

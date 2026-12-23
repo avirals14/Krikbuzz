@@ -1,5 +1,12 @@
 {
     "name": "@krikbuzz/server",
     "private": true,
-    "type": "module"
+    "type": "module",
+    "dependencies": {
+        "bcryptjs": "3.0.3",
+        "express": "5.2.1",
+        "jsonwebtoken": "9.0.3",
+        "pg": "8.22.0",
+        "zod": "4.5.2"
+    }
 }

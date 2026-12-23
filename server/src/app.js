@@ -1,13 +1,31 @@
+import express from 'express';
 import { createServer } from 'node:http';
+import { createAuthRouter } from './auth/routes.js';
+import { createPool } from './db/pool.js';
 
-export function createAppServer() {
-  return createServer((request, response) => {
-    const path = request.url.split('?')[0];
-    const healthy = request.method === 'GET' && path === '/api/health';
-    response.writeHead(healthy ? 200 : 404, {
-      'Content-Type': 'application/json',
-      'Cache-Control': 'no-store'
-    });
-    response.end(JSON.stringify(healthy ? { status: 'ok' } : { error: { code: 'NOT_FOUND' } }));
+// Dependencies can be supplied by tests or by another process hosting the app.
+export function createApp({ pool = createPool(), jwtSecret = process.env.JWT_SECRET } = {}) {
+  const app = express();
+  app.disable('x-powered-by');
+  app.use((req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
   });
+  app.use(express.json({ limit: '16kb' }));
+  app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
+  app.use('/api/auth', createAuthRouter({ pool, jwtSecret }));
+  app.use((_req, res) => res.status(404).json({ error: { code: 'NOT_FOUND' } }));
+  app.use((error, _req, res, _next) => {
+    if (error.type === 'entity.parse.failed' || error.type === 'entity.too.large') {
+      return res.status(error.type === 'entity.too.large' ? 413 : 400)
+        .json({ error: { code: 'INVALID_BODY' } });
+    }
+    // Never return database errors, tokens, or submitted credentials.
+    return res.status(500).json({ error: { code: 'INTERNAL_ERROR' } });
+  });
+  return app;
+}
+
+export function createAppServer(options) {
+  return createServer(createApp(options));
 }

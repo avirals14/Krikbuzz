@@ -1,6 +1,44 @@
 # Architecture
 
-Phase 0 runs a Node HTTP server. The diagram describes the planned deployment.
+## Phase 1
+
+```mermaid
+flowchart TD
+  C[HTTP client] --> E[Express app]
+  E --> A[Auth routes and role guard]
+  A --> P[pg pool]
+  P --> D[(PostgreSQL)]
+  M[Migration and seed CLI] --> P
+  R[(Redis)]:::planned
+  classDef planned stroke-dasharray: 5 5
+```
+
+The application factory accepts a pool and JWT secret for testing. Signup validates and normalizes input, hashes the password with bcrypt, and inserts a fan using a parameterized query. The unique email constraint resolves concurrent signups. Login checks the stored hash and issues an HS256 token with issuer, audience, subject and one hour expiry. The guard verifies the token and loads the current user and role from PostgreSQL. Public responses omit hashes.
+
+### Data model
+
+```mermaid
+erDiagram
+  USERS {
+    uuid id PK
+    text email UK
+    text role
+    text password_hash
+  }
+  TEAMS ||--o{ PLAYERS : has
+  MATCHES ||--o{ MATCH_CYCLES : contains
+  TEAMS ||--o{ MATCH_CYCLES : participates
+  MATCH_CYCLES ||--o{ MATCH_PLAYERS : selects
+  PLAYERS ||--o{ MATCH_PLAYERS : selected
+```
+
+`matches.slug` identifies the stable demo; `last_seq` cannot be negative. A deferred composite foreign key ensures the current cycle belongs to the same match. Players belong to teams; the lineup references the matching team and player. Seeds use stable IDs and conflict handling, and do not reset an active cycle or sequence. Migrations and seeds take a transaction advisory lock. The migration ledger records file checksums and rejects changes to applied migrations.
+
+### Trade-offs
+
+PostgreSQL is the source of truth for roles, so a role change takes effect immediately at the cost of a lookup per authenticated request. Local provisioning is an explicit CLI operation; public signup cannot set a role. The illustrative player names are fictional. Redis is provisioned for later phases and is not used by Phase 1.
+
+## Planned system
 
 ```mermaid
 flowchart TD
@@ -17,19 +55,4 @@ flowchart TD
   Worker --> DB
 ```
 
-## Data and boundaries
-
-- users own predictions, chat_messages and push_subscriptions. teams and players supply the match_players lineup for each match cycle.
-- matches holds the stable demo ID and last_seq. Each match_cycle represents a new fixture between two of eight teams. Store innings, overs, balls, batting_stats and bowling_stats. Each over belongs to exactly one innings. Keep UNIQUE(match_id, seq) on balls and UNIQUE(user_id, over_id) on predictions.
-- commentaries reference one ball each. innings_summaries reference one innings each. ai_usage_logs track token usage, latency and provider. outbox_events record pending publication.
-- Keep the weighted outcome generator separate from the pure scoring function. A T20 innings has up to 120 legal deliveries. Format overs with quotient and remainder. Calculate run rate as runs times six divided by legal balls, handling zero explicitly.
-
-## Consistency and recovery
-
-Lock the match row and relevant over in a consistent order. Save the delivery, score, statistics, prediction settlement, next sequence and outbox record in a single transaction. Start the next fixture without resetting seq. Rebuild Redis rankings from awarded points. Retry outbox delivery with idempotent consumers.
-
-Subscribe and buffer before reading the committed high-water mark. Replay (since, high-water mark] in order, drain deduplicated buffered events and switch to live delivery. Check for gaps and reconcile periodically against PostgreSQL even when Redis misses the final event. Bound slow-client buffers and reconnect by last applied seq. Fresh clients load a consistent recent snapshot before opening the socket.
-
-AI jobs run outside scoring. Publish commentary by ballSeq. Calculate numerical answers in SQL or JavaScript against a consistent snapshot. Log degraded fallback operation. Model selection, sustainable quotas and Azure VM size remain open.
-
-Two application processes on one VM allow cross-instance fan-out tests but share a host failure risk. At 100,000 connections benchmark socket memory, event loop lag, outbound bandwidth and reconnect load before choosing a scaling strategy.
+The future scoring transaction will lock the match and over, save the ball, score, statistics, prediction settlement, sequence and outbox event together. Consumers must deduplicate events and reconcile gaps against PostgreSQL. AI work runs outside scoring; numerical answers use stored data. Two hubs on one VM share a host failure risk. Benchmark memory, event loop lag, bandwidth and reconnect load before choosing a scale strategy.
