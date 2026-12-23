@@ -1,0 +1,5 @@
+{
+    "name": "@krikbuzz/server",
+    "private": true,
+    "type": "module"
+}

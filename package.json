@@ -1,0 +1,16 @@
+{
+    "name": "krikbuzz-live",
+    "private": true,
+    "type": "module",
+    "workspaces": [
+        "client",
+        "server"
+    ],
+    "scripts": {
+        "start": "node --env-file-if-exists=.env server/src/index.js",
+        "test": "node --test"
+    },
+    "engines": {
+        "node": ">=24"
+    }
+}
