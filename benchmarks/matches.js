@@ -22,7 +22,27 @@ const totals = { powerplay: 0, middle: 0, death: 0 };
 const legal = { ...totals };
 const buckets = { '0-5': 0, '6-10': 0, '11+': 0 };
 let completed = 0, partial = 0, deliveries = 0;
+let invalidMatches = 0, invalid, boundaries = 0, extras = 0;
+const dismissed = new Set(), loads = new Map();
+let previous;
 function onBall(s, outcome, next) {
+  if (!s.balls && !s.extras) {
+    dismissed.clear();
+    loads.clear();
+    previous = null;
+  }
+  const bowler = s.bowlers[s.over % 5].id;
+  const legalBall = outcome !== 'WD' && outcome !== 'NB';
+  if (legalBall) loads.set(bowler, (loads.get(bowler) ?? 0) + 1);
+  else extras++;
+  if (outcome === 4 || outcome === 6) boundaries++;
+  if (next.seq !== s.seq + 1 || next.balls !== s.balls + Number(legalBall) ||
+      next.balls > 120 || next.wickets > 10 || bowler === previous || loads.get(bowler) > 24 ||
+      dismissed.has(s.striker) || dismissed.has(s.partner) || s.striker === s.partner ||
+      next.runs !== s.runs + (legalBall ? outcome === 'W' ? 0 : outcome : 1) ||
+      (s.freeHit && outcome === 'W')) invalid = true;
+  if (outcome === 'W') dismissed.add(s.striker);
+  if (s.over !== next.over) previous = bowler;
   deliveries++;
   const key = phase(s.balls);
   const added = next.runs - s.runs;
@@ -40,9 +60,11 @@ const byTeam = codes.map(() => ({ count: 0, runs: 0 }));
 let allOut = 0, firstAllOut = 0, chases = 0, ties = 0, wickets = 0;
 const start = performance.now();
 for (let i = 0; i < matches; i++) {
+  invalid = false;
   const x = Math.floor(random() * teams.length);
   const y = (x + 1 + Math.floor(random() * (teams.length - 1))) % teams.length;
   const { first, second, winner } = simulateMatch(teams[x], teams[y], { random, onBall });
+  if (invalid || !first.done || !second.done) invalidMatches++;
   scores.push(first.runs);
   byTeam[x].count++;
   byTeam[x].runs += first.runs;
@@ -63,6 +85,8 @@ for (const score of scores) {
   histogram[label] = (histogram[label] ?? 0) + 1;
 }
 console.log(JSON.stringify({
+  invalidMatches, extrasPerInnings: extras/(2*matches), boundaryPct: pct(boundaries, deliveries),
+  percentiles: [5,25,50,75,95].map(p => [p, scores[Math.ceil(p*matches/100)-1]]),
   seed, matches, deliveries, seconds: round(seconds), matchesPerSecond: round(matches / seconds),
   firstInnings: {
     mean: round(scores.reduce((a,b) => a+b,0) / matches),
