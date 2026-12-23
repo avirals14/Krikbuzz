@@ -68,4 +68,5 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for boundaries and trade-offs, and [AGENT
 ## AI usage log
 
 - 23 December 2026 — Codex prepared the Phase 0 workspace and project instructions.
-- 23 December 2026 — Codex implemented Phase 1 schema, authentication, integration tests and setup documentation. Local SQL was checked in a disposable PostgreSQL 16 container; full Node tests require the npm dependencies to be installed.
+- 23 December 2026 — Codex implemented Phase 1 schema, authentication, integration tests and setup documentation.
+- 23 December 2026 — Codex installed the locked npm dependencies and verified Phase 1 with Node 24.24.0, PostgreSQL 16 and Redis in an isolated Compose project. The full test suite and local admin provisioning smoke checks passed. See [Phase 1 verification](docs/PHASE-1-VERIFICATION.md).

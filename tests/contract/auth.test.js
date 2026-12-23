@@ -25,18 +25,29 @@ test('isolated PostgreSQL: migrations, seeds and authentication', { skip: !url &
     await control.query('CREATE SCHEMA ' + schema);
     created = true;
     pool = new pg.Pool({ connectionString: url, options: '-c search_path=' + schema });
-    await migrate(pool);
+    await Promise.all([migrate(pool), migrate(pool)]);
     await migrate(pool);
     assert.equal((await pool.query('SELECT count(*)::int AS n FROM schema_migrations')).rows[0].n, 1);
+    const ledger = (await pool.query('SELECT name, checksum FROM schema_migrations')).rows[0];
+    await pool.query('UPDATE schema_migrations SET checksum = $1 WHERE name = $2', ['changed', ledger.name]);
+    try {
+      await assert.rejects(migrate(pool), /Applied migration changed/);
+    } finally {
+      await pool.query('UPDATE schema_migrations SET checksum = $1 WHERE name = $2', [ledger.checksum, ledger.name]);
+    }
     await seed(pool);
-    await pool.query("UPDATE matches SET last_seq = 17 WHERE slug = 'demo'");
+    const nextCycle = (await pool.query(`INSERT INTO match_cycles (match_id, home_team_id, away_team_id)
+      SELECT match_id, home_team_id, away_team_id FROM match_cycles
+      WHERE id = (SELECT current_cycle_id FROM matches WHERE slug = 'demo') RETURNING id`)).rows[0].id;
+    await pool.query("UPDATE matches SET last_seq = 17, current_cycle_id = $1 WHERE slug = 'demo'", [nextCycle]);
     await seed(pool);
     const counts = await pool.query(`SELECT
       (SELECT count(*)::int FROM teams) AS teams,
       (SELECT count(*)::int FROM players) AS players,
       (SELECT count(*)::int FROM match_players) AS lineup,
-      (SELECT last_seq::int FROM matches WHERE slug = 'demo') AS seq`);
-    assert.deepEqual(counts.rows[0], { teams: 8, players: 88, lineup: 22, seq: 17 });
+      (SELECT last_seq::int FROM matches WHERE slug = 'demo') AS seq,
+      (SELECT current_cycle_id FROM matches WHERE slug = 'demo') AS current_cycle`);
+    assert.deepEqual(counts.rows[0], { teams: 8, players: 88, lineup: 22, seq: 17, current_cycle: nextCycle });
 
     server = createAppServer({ pool, jwtSecret: secret }).listen(0, '127.0.0.1');
     await once(server, 'listening');
