@@ -1,6 +1,6 @@
 # Krikbuzz Live
 
-Mobile-first cricket match centre. Phase 1.1 provides the PostgreSQL schema, repeatable seed data and authentication. The public health endpoint is available; scheduled simulation, match APIs, sockets, UI, AI and deployment are planned for later phases.
+Mobile-first cricket match centre. Phase 2B provides authentication, PostgreSQL-backed T20 simulation and REST recovery.
 
 ## Requirements
 
@@ -64,6 +64,10 @@ Set `TEST_DATABASE_URL` in the private `.env` to the URL of that database, using
 
 Run `npm run benchmark` separately from `npm test` after migration and seeding. It reads the eight squads once using DATABASE_URL and closes the pool before timing 10,000 matches. It writes JSON to stdout and saves no matches. See [benchmark results and assumptions](docs/ENGINE-BENCHMARK.md).
 
+## Persistent demo
+
+After migration and seeding, start the API with `npm start`. In a second terminal using Node 24 run `npm run simulator`. Alternatively `npm run simulator:once` writes one manual delivery. GET http://localhost:3000/api/matches/demo and http://localhost:3000/api/matches/demo/balls?since=0. See [simulator guide](docs/SIMULATOR.md) and [verification](docs/PHASE-2B-VERIFICATION.md).
+
 ## Feature status
 
 | Feature | Status |
@@ -72,7 +76,8 @@ Run `npm run benchmark` separately from `npm test` after migration and seeding. 
 | SQL migrations, seed, local admin provisioning | Implemented |
 | Signup, login, current user, server role guard | Implemented |
 | In-memory scoring and match benchmark | Implemented |
-| Scheduled simulation, predictions, streaming, chat, AI, UI | Later phases |
+| Persistent simulation, REST recovery, scorecards and transactional outbox | Implemented |
+| Predictions, streaming, chat, AI, UI | Later phases |
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for boundaries and trade-offs, and [AGENTS.md](AGENTS.md) for the evaluator contract.
 
@@ -83,3 +88,4 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for boundaries and trade-offs, and [AGENT
 - 23 December 2026 — Codex installed the locked npm dependencies and verified Phase 1 with Node 24.24.0, PostgreSQL 16 and Redis in an isolated Compose project. The full test suite and local admin provisioning smoke checks passed. See [Phase 1 verification](docs/PHASE-1-VERIFICATION.md).
 - 23 December 2026 — Codex applied the Phase 1.1 review, patched Zod and semver, added lineup constraints and ratings, and verified fresh and legacy data with isolated PostgreSQL. See [verification](docs/PHASE-1.1-VERIFICATION.md).
 - 23 December 2026 — Codex implemented deterministic T20 scoring, weighted draws, fixture adaptation, regression tests and the separate benchmark.
+- 23 December 2026 — Codex added persistent scoring, scheduling, REST APIs, failure tests and local benchmarks. Results and limitations are in the Phase 2B verification report.

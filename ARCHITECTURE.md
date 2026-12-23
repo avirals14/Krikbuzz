@@ -1,11 +1,16 @@
 # Architecture
 
-## Phase 1.1
+## Phase 2B
 
 ```mermaid
 flowchart TD
   C[HTTP client] --> E[Express app]
   E --> A[Auth routes and role guard]
+  E --> MAPI[Match reads and admin simulation]
+  MAPI --> P
+  MAPI --> Write[Delivery transaction]
+  Scheduler[Simulator process] --> Write
+  Write --> P
   A --> P[pg pool]
   P --> D[(PostgreSQL)]
   M[Migration and seed CLI] --> P
@@ -30,6 +35,12 @@ erDiagram
   TEAMS ||--o{ MATCH_CYCLES : participates
   MATCH_CYCLES ||--o{ MATCH_PLAYERS : selects
   PLAYERS ||--o{ MATCH_PLAYERS : selected
+  MATCH_CYCLES ||--o{ INNINGS : contains
+  INNINGS ||--|{ OVERS : schedules
+  OVERS ||--o{ BALLS : contains
+  BALLS ||--|{ OUTBOX_EVENTS : produces
+  INNINGS ||--o{ BATTING_STATS : records
+  INNINGS ||--o{ BOWLING_STATS : records
 ```
 
 `matches.slug` identifies the stable demo; `last_seq` cannot be negative. A deferred composite foreign key ensures the current cycle belongs to the same match. Players belong to teams; the lineup references the matching team and player. Seeds use stable IDs and conflict handling, and do not reset an active cycle or sequence. Migrations and seeds take a transaction advisory lock. The migration ledger records file checksums and rejects changes to applied migrations.
@@ -40,7 +51,7 @@ Each player has a default slot and seven ratings from 1 to 100. The initial valu
 
 A trigger copies the two participating team IDs into each selection. A composite foreign key keeps the pair synchronized on fixture changes. A membership check rejects a change that would strand a selected player. The original team/player foreign key remains in force. This duplicates two UUIDs per selection to enforce integrity under concurrent writes. Unique slots 1–11 cap each side at eleven. Call `validateLineup(client, cycleId)` before starting a match or innings inside the transaction that locks the fixture and prevents concurrent lineup changes. Draft selections may be incomplete.
 
-The pg driver returns BIGINT as text. Use `toSequence` at the JavaScript boundary. It rejects values beyond Number.MAX_SAFE_INTEGER. Future increments must be atomic inside PostgreSQL transactions using `UPDATE matches SET last_seq = last_seq + 1 WHERE id = $1 RETURNING last_seq` alongside the delivery write. Convert before commit so an unsafe value rolls back.
+The pg driver returns BIGINT as text. Use `toSequence` at the JavaScript boundary. It rejects values beyond Number.MAX_SAFE_INTEGER. Sequence increments are atomic inside PostgreSQL transactions using `UPDATE matches SET last_seq = last_seq + 1 WHERE id = $1 RETURNING last_seq` alongside the delivery write. Convert before commit so an unsafe value rolls back.
 
 ### Trade-offs
 
@@ -52,7 +63,7 @@ The database adapter validates selected teams, maps fixture order to array order
 
 `startInnings` chooses the five strongest eligible bowlers by summed bowling ratings. Rotating them every over caps each at four overs. `draw` selects a weighted outcome using an injected random function. `score` takes a state and outcome and returns the next state without changing the input. Sequence advances on every delivery across both innings. A no-ball grants a free hit that survives further extras. Wides and no-balls each add one extra. No extra bat runs, run-outs, byes or super overs are modeled. Ties return a null winner.
 
-`simulateMatch` takes the batting-first team, the chasing team and optional random, seq and onBall parameters. The observer sees before-state, outcome and after-state. Sequence values here are in-memory only. Live persistence and scheduling remain future work.
+`simulateMatch` takes the batting-first team, the chasing team and optional random, seq and onBall parameters. The observer sees before-state, outcome and after-state. Sequence values here are in-memory only. Persistent play uses the same draw and score functions one transaction at a time. See [simulator design](docs/SIMULATOR.md).
 
 ## Planned system
 
@@ -71,4 +82,4 @@ flowchart TD
   Worker --> DB
 ```
 
-The future scoring transaction will lock the match and over, save the ball, score, statistics, prediction settlement, sequence and outbox event together. Consumers must deduplicate events and reconcile gaps against PostgreSQL. AI work runs outside scoring; numerical answers use stored data. Two hubs on one VM share a host failure risk. Benchmark memory, event loop lag, bandwidth and reconnect load before choosing a scale strategy.
+Future prediction settlement belongs in the existing delivery transaction. Consumers must deduplicate events and reconcile gaps against PostgreSQL. AI work runs outside scoring; numerical answers use stored data. Two hubs on one VM share a host failure risk. Benchmark memory, event loop lag, bandwidth and reconnect load before choosing a scale strategy.
