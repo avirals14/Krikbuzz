@@ -1,6 +1,6 @@
 # Krikbuzz Live
 
-Mobile-first cricket match centre. Phase 2B provides authentication, PostgreSQL-backed T20 simulation and REST recovery.
+Mobile-first cricket match centre. Phase 3 includes PostgreSQL-backed T20 simulation, REST recovery and public WebSocket streams across application instances.
 
 ## Requirements
 
@@ -68,6 +68,12 @@ Run `npm run benchmark` separately from `npm test` after migration and seeding. 
 
 After migration and seeding, start the API with `npm start`. In a second terminal using Node 24 run `npm run simulator`. Alternatively `npm run simulator:once` writes one manual delivery. GET http://localhost:3000/api/matches/demo and http://localhost:3000/api/matches/demo/balls?since=0. See [simulator guide](docs/SIMULATOR.md) and [verification](docs/PHASE-2B-VERIFICATION.md).
 
+## Live delivery stream
+
+Run `npm ci` and `npm run db:migrate` through migration 004. With the seeded database and Redis running, start `npm start`, `npm run publisher` and `npm run simulator` in separate Node 24 terminals. Open `ws://localhost:3000/ws?matchId=demo&since=0` with a WebSocket client. For a fresh live view, use the REST snapshot's lastSeq as since. On reconnect, supply the last sequence applied by the client.
+
+Set both TEST_DATABASE_URL and TEST_REDIS_URL for the complete normal suite. Each integration run uses random database schemas and Redis channel prefixes. Run `npm run load:ws -- --clients=50 --duration=120` separately against the running services. See [realtime operations](docs/REALTIME.md) and [local verification](docs/PHASE-3-VERIFICATION.md).
+
 ## Feature status
 
 | Feature | Status |
@@ -77,7 +83,8 @@ After migration and seeding, start the API with `npm start`. In a second termina
 | Signup, login, current user, server role guard | Implemented |
 | In-memory scoring and match benchmark | Implemented |
 | Persistent simulation, REST recovery, scorecards and transactional outbox | Implemented |
-| Predictions, streaming, chat, AI, UI | Later phases |
+| Native WebSocket replay, Redis publisher and multi-instance delivery | Implemented locally |
+| Predictions, chat, AI, UI | Later phases |
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for boundaries and trade-offs, and [AGENTS.md](AGENTS.md) for the evaluator contract.
 
@@ -89,3 +96,4 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for boundaries and trade-offs, and [AGENT
 - 23 December 2026 — Codex applied the Phase 1.1 review, patched Zod and semver, added lineup constraints and ratings, and verified fresh and legacy data with isolated PostgreSQL. See [verification](docs/PHASE-1.1-VERIFICATION.md).
 - 23 December 2026 — Codex implemented deterministic T20 scoring, weighted draws, fixture adaptation, regression tests and the separate benchmark.
 - 23 December 2026 — Codex added persistent scoring, scheduling, REST APIs, failure tests and local benchmarks. Results and limitations are in the Phase 2B verification report.
+- 23 December 2026 — Codex implemented public WebSocket delivery, Redis publication, recovery tests, load measurement and the original no-ball regression. Local results are recorded in the Phase 3 report.

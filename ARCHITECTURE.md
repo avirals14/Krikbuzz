@@ -1,6 +1,6 @@
 # Architecture
 
-## Phase 2B
+## Phase 3
 
 ```mermaid
 flowchart TD
@@ -14,8 +14,11 @@ flowchart TD
   A --> P[pg pool]
   P --> D[(PostgreSQL)]
   M[Migration and seed CLI] --> P
-  R[(Redis)]:::planned
-  classDef planned stroke-dasharray: 5 5
+  D --> Publisher[Ordered outbox publisher]
+  Publisher --> R[(Redis)]
+  R --> H[Local ws hub in each API process]
+  H --> P
+  H --> Fans[WebSocket clients]
 ```
 
 The application factory accepts a pool and JWT secret for testing. Signup validates and normalizes input, hashes the password with bcrypt, and inserts a fan using a parameterized query. The unique email constraint resolves concurrent signups. Login checks the stored hash and issues an HS256 token with issuer, audience, subject and one hour expiry. The guard verifies the token and loads the current user and role from PostgreSQL. Public responses omit hashes.
@@ -55,13 +58,13 @@ The pg driver returns BIGINT as text. Use `toSequence` at the JavaScript boundar
 
 ### Trade-offs
 
-PostgreSQL is the source of truth for roles, so a role change takes effect immediately at the cost of a lookup per authenticated request. Local provisioning is an explicit CLI operation; public signup cannot set a role. The illustrative player names are fictional. Redis is provisioned for later phases and is not used by Phase 1.
+PostgreSQL is the source of truth for roles, so a role change takes effect immediately at the cost of a lookup per authenticated request. Local provisioning is an explicit CLI operation; public signup cannot set a role. The illustrative player names are fictional. Redis signals new committed events. Each local hub validates notifications and shares PostgreSQL page reads between clients with the same cursors. The database can repair missed final events even if Redis remains down. See [ordering, retries and resource limits](docs/REALTIME.md).
 
 ## In-memory engine
 
 The database adapter validates selected teams, maps fixture order to array order and converts last_seq. Call it with a consistent transaction snapshot. The benchmark uses default positions across all eight seeded squads. Both paths use the same player fields. The engine imports only the pure sequence converter from the database directory and has no PostgreSQL runtime dependency.
 
-`startInnings` chooses the five strongest eligible bowlers by summed bowling ratings. Rotating them every over caps each at four overs. `draw` selects a weighted outcome using an injected random function. `score` takes a state and outcome and returns the next state without changing the input. Sequence advances on every delivery across both innings. A no-ball grants a free hit that survives further extras. Wides and no-balls each add one extra. No extra bat runs, run-outs, byes or super overs are modeled. Ties return a null winner.
+`startInnings` chooses the five strongest eligible bowlers by summed bowling ratings. Rotating them every over caps each at four overs. `draw` selects a weighted outcome using an injected random function. `score` takes a state and outcome and returns the next state without changing the input. Sequence advances on every delivery across both innings. A no-ball grants a free hit that survives further extras. Wides and no-balls each add one extra. The explicit NB+2 outcome adds another two runs off the bat. Ordinary weighted draws remain unchanged. Run-outs, byes and super overs are outside the model. Ties return a null winner.
 
 `simulateMatch` takes the batting-first team, the chasing team and optional random, seq and onBall parameters. The observer sees before-state, outcome and after-state. Sequence values here are in-memory only. Persistent play uses the same draw and score functions one transaction at a time. See [simulator design](docs/SIMULATOR.md).
 
