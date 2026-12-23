@@ -7,6 +7,7 @@
         "server"
     ],
     "scripts": {
+        "benchmark": "node --env-file-if-exists=.env benchmarks/matches.js",
         "start": "node --env-file-if-exists=.env server/src/index.js",
         "test": "node --env-file-if-exists=.env --test \"tests/{contract,integration,unit}/**/*.test.js\"",
         "db:migrate": "node --env-file-if-exists=.env server/src/db/cli.js migrate",

@@ -46,6 +46,14 @@ The pg driver returns BIGINT as text. Use `toSequence` at the JavaScript boundar
 
 PostgreSQL is the source of truth for roles, so a role change takes effect immediately at the cost of a lookup per authenticated request. Local provisioning is an explicit CLI operation; public signup cannot set a role. The illustrative player names are fictional. Redis is provisioned for later phases and is not used by Phase 1.
 
+## In-memory engine
+
+The database adapter validates selected teams, maps fixture order to array order and converts last_seq. Call it with a consistent transaction snapshot. The benchmark uses default positions across all eight seeded squads. Both paths use the same player fields. The engine imports only the pure sequence converter from the database directory and has no PostgreSQL runtime dependency.
+
+`startInnings` chooses the five strongest eligible bowlers by summed bowling ratings. Rotating them every over caps each at four overs. `draw` selects a weighted outcome using an injected random function. `score` takes a state and outcome and returns the next state without changing the input. Sequence advances on every delivery across both innings. A no-ball grants a free hit that survives further extras. Wides and no-balls each add one extra. No extra bat runs, run-outs, byes or super overs are modeled. Ties return a null winner.
+
+`simulateMatch` takes the batting-first team, the chasing team and optional random, seq and onBall parameters. The observer sees before-state, outcome and after-state. Sequence values here are in-memory only. Live persistence and scheduling remain future work.
+
 ## Planned system
 
 ```mermaid
