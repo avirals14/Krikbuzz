@@ -17,12 +17,13 @@ function strength(p) {
 
 export function score(s, outcome) {
   if (s.done) throw new Error('Innings complete');
-  const extra = outcome === 'WD' || outcome === 'NB';
+  const noBall = outcome === 'NB' || outcome === 'NB+2';
+  const extra = outcome === 'WD' || noBall;
   const wicket = outcome === 'W';
   if ((!extra && !wicket && ![0,1,2,3,4,6].includes(outcome)) || (wicket && s.freeHit)) {
     throw new Error('Invalid outcome');
   }
-  const added = extra ? 1 : wicket ? 0 : outcome;
+  const added = outcome === 'NB+2' ? 3 : extra ? 1 : wicket ? 0 : outcome;
   const runs = s.runs + added;
   const wickets = s.wickets + Number(wicket);
   const balls = s.balls + Number(!extra);
@@ -35,7 +36,7 @@ export function score(s, outcome) {
   const over = Math.floor(balls / 6);
   return { ...s, seq: toSequence(s.seq + 1), runs, wickets, balls, striker, partner, over,
     overRuns: endOver ? 0 : s.overRuns + added, extras: s.extras + Number(extra),
-    freeHit: outcome === 'NB' || (s.freeHit && extra), done,
+    freeHit: noBall || (s.freeHit && extra), done,
     overs: over + '.' + balls % 6, runRate: balls ? runs * 6 / balls : 0 };
 }
 

@@ -60,7 +60,7 @@ export async function deliver(pool, slug, { slot, random = Math.random, ms = int
       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) RETURNING *`,
       [m.id,next.seq,inning.cycle_id,inning.id,over.id,over.deliveries+1,striker,
        s.batting.players[s.partner].id,s.bowlers[s.over%5].id,outcome==='W'?striker:null,
-       s.balls,next.balls,typeof outcome==='number'?outcome:0,Number(extra),extra?outcome:null,
+       s.balls,next.balls,next.runs-s.runs-Number(extra),Number(extra),extra?outcome.split('+')[0]:null,
        s.freeHit,next.runs,next.wickets]);
     const ball = serialize({ ...row, slug, innings: inning.number, over_number: over.number });
     await db.query(`UPDATE innings SET state=$2, completed_at=CASE WHEN $3 THEN clock_timestamp() END

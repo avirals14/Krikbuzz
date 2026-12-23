@@ -45,7 +45,9 @@ export async function restore(db, m, events) {
   const replayTeams = inning.number === 1 ? [home,away] : [away,home];
   let replay = startInnings(...replayTeams,initialSeq,target);
   for (const row of rows) {
-    replay = score(replay, row.extra_type ?? (row.dismissed ? 'W' : row.batter_runs));
+    const outcome = row.extra_type === 'NB' && row.batter_runs === 2 ? 'NB+2'
+      : row.extra_type ?? (row.dismissed ? 'W' : row.batter_runs);
+    replay = score(replay, outcome);
     if (replay.seq !== toSequence(row.seq)) throw new Error('Sequence gap');
   }
   if (!isDeepStrictEqual(replay,s)) throw new Error('Invalid engine snapshot');
