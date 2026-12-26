@@ -48,6 +48,7 @@ function Chip({ b }) {
   return <span className={'chip c' + mark(b)}>{mark(b)}</span>;
 }
 function App() {
+  const [mode, changeMode] = useState(localStorage.commentaryMode || 'professional');
   const [dark, theme] = useState(
     () =>
       localStorage.theme === 'dark' ||
@@ -311,6 +312,20 @@ function App() {
                     </div>
                     {tab === 'Live feed' ? (
                       <>
+                        <label>
+                          Commentary{' '}
+                          <select
+                            value={mode}
+                            onChange={(e) => {
+                              changeMode(e.target.value);
+                              localStorage.commentaryMode = e.target.value;
+                            }}
+                          >
+                            <option value="professional">Professional</option>
+                            <option value="analytical">Analytical</option>
+                            <option value="enthusiastic">Enthusiastic</option>
+                          </select>
+                        </label>
                         {!recent.length && <p>Waiting for the first ball…</p>}
                         {[...recent].reverse().map((b) => {
                           const line = u?.lines?.find((l) => +l.seq === b.seq);
@@ -331,7 +346,8 @@ function App() {
                                     : b.extraType || b.runs + ' run' + (b.runs === 1 ? '' : 's')}
                                 </b>
                                 <p>
-                                  {line?.line ||
+                                  {line?.variants?.[mode] ||
+                                    line?.line ||
                                     (b.isWicket
                                       ? 'Wicket!'
                                       : b.totalRuns === 0

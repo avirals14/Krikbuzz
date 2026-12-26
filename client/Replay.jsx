@@ -91,6 +91,34 @@ export function Scenario({ scope = {}, pause = () => {} }) {
   );
 }
 
+function FinalReport({ past }) {
+  const { result, innings } = past.data;
+  const names = [past.h.home, past.h.away];
+  return (
+    <section>
+      <h3>
+        {result.tie
+          ? 'Tied match'
+          : names[innings.findIndex((i) => i.team === result.winner)] +
+            ' won by ' +
+            (result.wickets ? result.wickets + ' wickets' : result.runs + ' runs')}
+      </h3>
+      {innings.map((i, n) => {
+        const top = [...i.batting].sort((a, b) => b.runs - a.runs)[0];
+        const best = [...i.bowling].sort((a, b) => b.wickets - a.wickets || a.runs - b.runs)[0];
+        return (
+          <p key={n}>
+            Innings {n + 1} · {names[n]} {i.score.runs}/{i.score.wickets} · Top score {top.name}{' '}
+            {top.runs} ({top.balls})
+            {best?.wickets > 0
+              ? ' · ' + best.name + ' took ' + best.wickets + ' for ' + best.runs
+              : ''}
+          </p>
+        );
+      })}
+    </section>
+  );
+}
 export function Archive({ past, back }) {
   const [replay, start] = useState(false);
   return (
@@ -106,6 +134,7 @@ export function Archive({ past, back }) {
         <Timeline fixture={past.h} />
       ) : (
         <>
+          <FinalReport past={past} />
           <ResultCard past={past} />
           <Card card={past.data} />
           <ArchiveAnalysis card={past.data} />

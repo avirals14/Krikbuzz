@@ -24,7 +24,7 @@ export async function updates(pool, id) {
     rows: [row],
   } = await pool.query(
     `SELECT
-      (SELECT json_agg(t) FROM (SELECT b.seq::text,c.line,c.fallback,b.dismissed,b.extra_type,b.batter_runs,p.name
+      (SELECT json_agg(t) FROM (SELECT b.seq::text,c.line,c.variants,c.fallback,b.dismissed,b.extra_type,b.batter_runs,p.name
         FROM balls b JOIN players p ON p.id=b.striker
         LEFT JOIN commentaries c ON c.match_id=b.match_id AND c.seq=b.seq
         WHERE b.match_id=m.id ORDER BY b.seq DESC LIMIT 20) t) AS lines,
@@ -40,6 +40,7 @@ export async function updates(pool, id) {
   // Serve the committed ball immediately, even while the AI queue is offline.
   row.lines = (row.lines ?? []).map((b) => ({
     seq: b.seq,
+    variants: b.variants,
     line: b.line ?? phrases(b)[0],
     fallback: b.fallback ?? true,
   }));
