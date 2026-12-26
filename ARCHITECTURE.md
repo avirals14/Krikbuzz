@@ -1,10 +1,14 @@
 # Architecture
 
-## Phase 3
+## Match centre
 
 ```mermaid
 flowchart TD
-  C[HTTP client] --> E[Express app]
+  Worker[BullMQ worker] --> D
+  R --> Worker
+  E --> Model[Local Qwen or hosted model]
+  Worker --> Model
+  C[React client] --> E[Express app]
   E --> A[Auth routes and role guard]
   E --> MAPI[Match reads and admin simulation]
   MAPI --> P
@@ -41,6 +45,12 @@ erDiagram
   MATCH_CYCLES ||--o{ INNINGS : contains
   INNINGS ||--|{ OVERS : schedules
   OVERS ||--o{ BALLS : contains
+  USERS ||--o{ PREDICTIONS : submits
+  OVERS ||--o{ PREDICTIONS : locks
+  USERS ||--o{ CHAT_MESSAGES : sends
+  USERS ||--o{ PUSH_SUBSCRIPTIONS : registers
+  BALLS ||--o| COMMENTARIES : grounds
+  INNINGS ||--o| INNINGS_SUMMARIES : grounds
   BALLS ||--|{ OUTBOX_EVENTS : produces
   INNINGS ||--o{ BATTING_STATS : records
   INNINGS ||--o{ BOWLING_STATS : records
@@ -85,4 +95,4 @@ flowchart TD
   Worker --> DB
 ```
 
-Future prediction settlement belongs in the existing delivery transaction. Consumers must deduplicate events and reconcile gaps against PostgreSQL. AI work runs outside scoring; numerical answers use stored data. Two hubs on one VM share a host failure risk. Benchmark memory, event loop lag, bandwidth and reconnect load before choosing a scale strategy.
+Prediction settlement runs inside the delivery transaction. The worker scans for missing commentary and summaries, schedules deterministic BullMQ job IDs and writes unique results. This lets Redis loss recover from PostgreSQL. Index or replace the scan with a durable cursor as history grows. See [fan contracts](docs/FANS.md). Consumers must deduplicate events and reconcile gaps against PostgreSQL. AI work runs outside scoring; numerical answers use stored data. Two hubs on one VM share a host failure risk. Benchmark memory, event loop lag, bandwidth and reconnect load before choosing a scale strategy.

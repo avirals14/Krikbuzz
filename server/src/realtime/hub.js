@@ -98,6 +98,15 @@ export function attachHub(server, pool, {
   }
 
   function notification(pattern,channel,message) {
+    if (channel.endsWith(':fans')) {
+      const slug=channel.slice((prefix+'match:').length,-5);
+      if (!['chat','updates'].includes(message)) return;
+      for(const c of rooms.get(slug)?.clients ?? []) {
+        if(c.fans && c.ws.readyState===WebSocket.OPEN && c.ws.bufferedAmount<bytes)
+          c.ws.send(JSON.stringify({type:message,matchId:slug}));
+      }
+      return;
+    }
     try {
       const {id,payload:p} = JSON.parse(message);
       if (typeof id !== 'string' || !id || p?.type !== 'ball' || !Number.isSafeInteger(p.seq) ||
@@ -125,6 +134,7 @@ export function attachHub(server, pool, {
         if (!rooms.has(slug)) rooms.set(slug,{id:m.id,clients:new Set(),pages:new Map()});
         const room = rooms.get(slug);
         const c = {ws,last:since,target:since,alive:true,ready:false,replaying:true,busy:false};
+        c.fans=q.get('fans')==='1';
         room.clients.add(c);
         ws.on('error',()=>ws.terminate());
         ws.on('pong',()=>{ c.alive = true; });
@@ -153,7 +163,7 @@ export function attachHub(server, pool, {
   const sync = setInterval(check,reconcile);
   if (subscriber) {
     subscriber.on('pmessage',notification);
-    const subscribe = () => subscriber.psubscribe(prefix+'match:*:balls').catch(()=>{metrics.errors++;});
+    const subscribe = () => subscriber.psubscribe(prefix+'match:*:balls',prefix+'match:*:fans').catch(()=>{metrics.errors++;});
     subscriber.on('ready',subscribe);
     if (subscriber.status==='ready') subscribe();
   }

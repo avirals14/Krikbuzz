@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 350" preserveAspectRatio="xMaxYMax slice">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#3558bd"/><stop offset=".5" stop-color="#9b86dc"/><stop offset=".78" stop-color="#ff9768"/></linearGradient>
+<linearGradient id="fade"><stop stop-color="#10244d"/><stop offset=".4" stop-color="#10244d" stop-opacity=".87"/><stop offset=".87" stop-color="#142857" stop-opacity=".04"/></linearGradient>
+<pattern id="crowd" width="25" height="13" patternUnits="userSpaceOnUse"><path stroke="#a2b9ff" stroke-width="2" d="M1 4h3m9 4h4m5 3h2M9 1h3"/><path stroke="#ffc9ac" stroke-width="2" d="M6 8h3m9-5h3"/></pattern>
+<pattern id="lamps" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r="3.5" fill="white"/></pattern>
+<g id="tower"><path d="M-9 220L-4 0H4L9 220M-6 22L6 48L-6 74L6 100L-6 126L6 152L-6 178" fill="none" stroke="#17295f" stroke-width="5"/><g transform="rotate(12)"><rect x="-42" y="-22" width="84" height="44" rx="4" fill="#203663"/><rect x="-40" y="-20" width="80" height="40" fill="url(#lamps)"/></g></g>
+</defs>
+<path fill="url(#sky)" d="M0 0h800v350H0z"/><circle cx="638" cy="190" r="57" fill="#ffdbab"/>
+<path d="M405 143h100l43-8h103l-61 6h-40l-80 7M690 98h110v-15l-54 9" fill="#f5cee2" opacity=".4"/>
+<use href="#tower" transform="translate(513 119) scale(.52)"/><use href="#tower" transform="translate(742 69) scale(.93)"/>
+<path fill="#344779" d="M340 217h250v-14h18v-14h16v22h46v-13h26v-20h32v33h72v81H340"/>
+<path fill="#24386f" d="M300 200Q530 275 800 154V350H300"/><path fill="url(#crowd)" d="M300 210Q530 289 800 167V290H300"/>
+<path d="M320 217Q530 292 820 156" stroke="#151f50" stroke-width="15" fill="none"/><path d="M320 211Q530 286 820 150" stroke="#ccc6fa" stroke-width="4" fill="none"/>
+<path d="M320 258Q550 312 820 206" stroke="#182757" stroke-width="11" fill="none"/>
+<path d="M320 259Q550 313 820 207" stroke="#ffeece" stroke-dasharray="25 5" stroke-width="3" fill="none"/>
+<ellipse cx="550" cy="339" rx="390" ry="64" fill="#499683" stroke="#ffdcc6" stroke-width="6"/>
+<ellipse cx="550" cy="344" rx="260" ry="47" fill="#68ae8e"/><path d="M502 323h95l30 24H475z" fill="#dbc58c"/>
+<path fill="url(#fade)" d="M0 0h800v350H0z"/></svg>

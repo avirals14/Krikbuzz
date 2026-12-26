@@ -1,4 +1,5 @@
 import { transaction } from '../db/migrate.js';
+import { settle } from '../fans/settle.js';
 import { toSequence } from '../db/sequence.js';
 import { draw } from '../engine/model.js';
 import { score } from '../engine/match.js';
@@ -76,7 +77,10 @@ export async function deliver(pool, slug, { slot, random = Math.random, ms = int
     await stats(db,inning.id,ball,complete && s.overRuns+ball.totalRuns===0);
     events.push(ball);
     if (ball.isWicket) events.push({type:'wicket', dismissed: striker});
-    if (complete) events.push({type:'over_completed', runs:s.overRuns+ball.totalRuns});
+    if (complete) {
+      await settle(db,over.id,s.overRuns+ball.totalRuns);
+      events.push({type:'over_completed', runs:s.overRuns+ball.totalRuns});
+    }
     if (next.done) {
       events.push({type:'innings_completed',score:ball.score});
       await finish(db,m,inning,next,events);

@@ -1,4 +1,6 @@
 import { attachHub } from './realtime/hub.js';
+import { fanRouter } from './fans/routes.js';
+import { fileURLToPath } from 'node:url';
 import { matchesRouter } from './simulation/routes.js';
 import express from 'express';
 import { createServer } from 'node:http';
@@ -6,7 +8,7 @@ import { createAuthRouter } from './auth/routes.js';
 import { createPool } from './db/pool.js';
 
 // Dependencies can be supplied by tests or by another process hosting the app.
-export function createApp({ pool = createPool(), jwtSecret = process.env.JWT_SECRET } = {}) {
+export function createApp({ pool = createPool(), jwtSecret = process.env.JWT_SECRET, redis } = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.use((req, res, next) => {
@@ -16,6 +18,8 @@ export function createApp({ pool = createPool(), jwtSecret = process.env.JWT_SEC
   app.use(express.json({ limit: '16kb' }));
   app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
   app.use('/api/matches', matchesRouter({ pool, jwtSecret }));
+  app.use('/api/matches', fanRouter({pool,jwtSecret,redis}));
+  app.use(express.static(fileURLToPath(new URL('../../client/dist/',import.meta.url))));
   app.use('/api/auth', createAuthRouter({ pool, jwtSecret }));
   app.use((_req, res) => res.status(404).json({ error: { code: 'NOT_FOUND' } }));
   app.use((error, _req, res, _next) => {

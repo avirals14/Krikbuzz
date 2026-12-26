@@ -1,6 +1,12 @@
 # Krikbuzz Live
 
-Mobile-first cricket match centre. Phase 3 includes PostgreSQL-backed T20 simulation, REST recovery and public WebSocket streams across application instances.
+Mobile-first cricket match centre. React and Tailwind run on the same origin as the Express API. Follow the match, predict the next over, see live rankings, chat, review scorecards and ask questions about the current innings.
+
+## Quick start on an already configured machine
+
+From the repository root use Node 24. Run `docker compose up -d --wait`, `npm run build` and `npm run live`. Open http://localhost:3000. The live command starts the API, publisher, simulator and AI worker together. Avoid starting extra copies while those processes are running. Select Sign in then Create an account to make a fan account. There are no shared credentials.
+
+On first setup follow the instructions below. The local model command downloads and checks a 491 MB Qwen2.5 0.5B Instruct Q4_K_M GGUF. It stays under the ignored .tools directory. For hosted inference supply a chat completions endpoint, model and key in AI_URL, AI_MODEL and AI_KEY. With no model, approved templates supply fallback commentary, SQL still handles supported questions and chat fails closed. For Web Push generate keys locally with `node -e "console.log(require('web-push').generateVAPIDKeys())"`, put them only in private .env and set VAPID_SUBJECT to a contact URL. Use HTTPS or localhost for service workers, alerts and microphone access.
 
 ## Requirements
 
@@ -27,7 +33,9 @@ docker compose up -d --pull never
 docker compose ps
 npm run db:migrate
 npm run db:seed
-npm start
+npm run model
+npm run build
+npm run live
 ```
 
 The images must already be present for `--pull never`. If missing, obtain the approved images before starting. Open `http://localhost:3000/api/health`; it returns exactly `{"status":"ok"}`. Stop the server with Ctrl+C.
@@ -70,7 +78,7 @@ After migration and seeding, start the API with `npm start`. In a second termina
 
 ## Live delivery stream
 
-Run `npm ci` and `npm run db:migrate` through migration 004. With the seeded database and Redis running, start `npm start`, `npm run publisher` and `npm run simulator` in separate Node 24 terminals. Open `ws://localhost:3000/ws?matchId=demo&since=0` with a WebSocket client. For a fresh live view, use the REST snapshot's lastSeq as since. On reconnect, supply the last sequence applied by the client.
+Run `npm ci` and `npm run db:migrate` through migration 006. With the seeded database and Redis running, start `npm start`, `npm run publisher` and `npm run simulator` in separate Node 24 terminals. Open `ws://localhost:3000/ws?matchId=demo&since=0` with a WebSocket client. For a fresh live view, use the REST snapshot's lastSeq as since. On reconnect, supply the last sequence applied by the client.
 
 Set both TEST_DATABASE_URL and TEST_REDIS_URL for the complete normal suite. Each integration run uses random database schemas and Redis channel prefixes. Run `npm run load:ws -- --clients=50 --duration=120` separately against the running services. See [realtime operations](docs/REALTIME.md) and [local verification](docs/PHASE-3-VERIFICATION.md).
 
@@ -84,7 +92,10 @@ Set both TEST_DATABASE_URL and TEST_REDIS_URL for the complete normal suite. Eac
 | In-memory scoring and match benchmark | Implemented |
 | Persistent simulation, REST recovery, scorecards and transactional outbox | Implemented |
 | Native WebSocket replay, Redis publisher and multi-instance delivery | Implemented locally |
-| Predictions, chat, AI, UI | Later phases |
+| Predictions, leaderboard, moderation, chat, commentary, summaries and Q&A | Implemented |
+| React match centre, offline scorecard, voice and Web Push | Implemented, browser support varies |
+
+See [fan contracts and local checks](docs/FANS.md).
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for boundaries and trade-offs, and [AGENTS.md](AGENTS.md) for the evaluator contract.
 
@@ -97,3 +108,4 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for boundaries and trade-offs, and [AGENT
 - 23 December 2026 — Codex implemented deterministic T20 scoring, weighted draws, fixture adaptation, regression tests and the separate benchmark.
 - 23 December 2026 — Codex added persistent scoring, scheduling, REST APIs, failure tests and local benchmarks. Results and limitations are in the Phase 2B verification report.
 - 23 December 2026 — Codex implemented public WebSocket delivery, Redis publication, recovery tests, load measurement and the original no-ball regression. Local results are recorded in the Phase 3 report.
+- 26 December 2026 — Codex added prediction settlement, moderated chat, constrained Qwen inference, AI worker, the React match centre and browser features. Local tests used disposable schemas and the default demo. No hosted deployment was performed.

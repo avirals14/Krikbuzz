@@ -17,9 +17,21 @@
         "test": "node --env-file-if-exists=.env --test \"tests/{contract,integration,unit}/**/*.test.js\"",
         "db:migrate": "node --env-file-if-exists=.env server/src/db/cli.js migrate",
         "db:seed": "node --env-file-if-exists=.env server/src/db/cli.js seed",
-        "admin:create": "node --env-file-if-exists=.env server/src/db/cli.js admin"
+        "admin:create": "node --env-file-if-exists=.env server/src/db/cli.js admin",
+        "build": "vite build client",
+        "worker": "node --env-file-if-exists=.env server/src/fans/worker.js",
+        "live": "node --env-file=.env server/src/live.js",
+        "model": "node server/src/fans/download.js"
     },
     "engines": {
         "node": ">=24"
+    },
+    "overrides": {
+        "cmake-js": {
+            "tar": "8.2.1"
+        }
+    },
+    "devDependencies": {
+        "tar": "^8.2.1"
     }
 }

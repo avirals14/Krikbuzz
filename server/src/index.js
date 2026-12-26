@@ -9,9 +9,11 @@ if (Buffer.byteLength(process.env.JWT_SECRET ?? '') < 32) {
   throw new Error('JWT_SECRET must contain at least 32 bytes');
 }
 const pool = createPool(process.env.DATABASE_URL);
-const server = createAppServer({ pool, realtime:{subscriber:connection()} }).listen(port, () => console.log('Listening on port', port));
+const redis=connection();
+const server = createAppServer({ pool, redis, realtime:{subscriber:connection()} }).listen(port, () => console.log('Listening on port', port));
 async function shutdown() {
   server.hub.close();
+  redis.disconnect();
   await new Promise(resolve=>server.close(resolve));
   await pool.end();
 }
