@@ -12,6 +12,10 @@ Sign up with a fresh address to predict, react or vote. **Profile** shows privat
 
 See the [advanced verification log](docs/ADVANCED-ROADMAP.md), [analytics](docs/ANALYTICS.md), [probability model](docs/PROBABILITY.md) and [analyst limits](docs/ANALYST.md).
 
+## Verify the running revision
+
+For a production Compose build set the PowerShell environment variable `$env:BUILD_SHA = git rev-parse HEAD` from a clean application checkout before building. Compare GET /api/version (commit) with the HTML build-commit meta tag. Unstamped containers report unknown. Check /api/ready and advancing /api/matches/demo lastSeq through the same origin as the browser. Health alone only proves HTTP liveness. Use the complete live supervisor for tunnels. A rich socket has ten seconds to supply its first synchronized snapshot before the browser retries with backoff.
+
 ## Run an existing setup
 
 From the repository root with Node.js 24 and Docker running, start the services below. Skip this step if the app is already running.

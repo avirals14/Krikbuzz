@@ -1,3 +1,4 @@
+import {execFileSync} from 'node:child_process';
 import {operations} from './operations.js';
 import { attachHub } from './realtime/hub.js';
 import { fanRouter } from './fans/routes.js';
@@ -7,6 +8,14 @@ import express from 'express';
 import { createServer } from 'node:http';
 import { createAuthRouter } from './auth/routes.js';
 import { createPool } from './db/pool.js';
+
+function revision() {
+  try {
+    const sha = process.env.BUILD_SHA || execFileSync('git', ['rev-parse','HEAD'], {encoding:'utf8'}).trim();
+    return /^[a-f0-9]{40}$/.test(sha) ? sha : 'unknown';
+  } catch { return 'unknown'; }
+}
+const commit = revision();
 
 // Dependencies can be supplied by tests or by another process hosting the app.
 export function createApp({ pool = createPool(), jwtSecret = process.env.JWT_SECRET, redis } = {}) {
@@ -18,6 +27,7 @@ export function createApp({ pool = createPool(), jwtSecret = process.env.JWT_SEC
   });
   app.use(express.json({ limit: '16kb' }));
   app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
+  app.get('/api/version', (_req, res) => res.json({ commit }));
   app.get('/api/ready', async (_req, res) => {
     try {
       const { rows: [demo] } = await pool.query(

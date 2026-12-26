@@ -6,7 +6,7 @@ export function useMatch(api) {
   useEffect(() => {
     let disposed = false,
       ws,
-      timer,
+      timer, watchdog,
       last,
       cycle,
       retries = 0,
@@ -40,7 +40,8 @@ export function useMatch(api) {
     }
     function retry() {
       if (disposed) return;
-      state(navigator.onLine ? 'Reconnecting' : 'Offline');
+      clearTimeout(watchdog);
+      state(!navigator.onLine ? 'Offline' : retries ? 'Sync failed. Retrying… Reload if this persists.' : 'Reconnecting');
       clearTimeout(timer);
       const delay = Math.min(10000, 500 * 2 ** Math.min(retries++, 5));
       timer = setTimeout(connect, delay * (0.5 + Math.random() * 0.5));
@@ -57,8 +58,16 @@ export function useMatch(api) {
           '/ws?matchId=demo&rich=1&since=' +
           last,
       ));
+      // Only a synchronized rich snapshot proves the server speaks this protocol.
+      // Ball-only legacy endpoints can keep an otherwise healthy socket open forever.
+      watchdog = setTimeout(() => {
+        if (disposed || gen !== generation) return;
+        generation++;
+        socket.close();
+        retry();
+      }, 10000);
       socket.onopen = () => {
-        if (!disposed && gen === generation) state('Catching up');
+        if (!disposed && gen === generation) state(retries ? 'Retrying sync…' : 'Catching up');
       };
       socket.onclose = () => {
         if (gen === generation) retry();
@@ -88,6 +97,7 @@ export function useMatch(api) {
         }
         if (b.seq !== last) return;
         if (b.type === 'state' || b.type === 'transition') {
+          clearTimeout(watchdog);
           retries = 0;
           state('Live');
           apply({ ...b.data });
@@ -119,6 +129,7 @@ export function useMatch(api) {
       disposed = true;
       clearInterval(fallback);
       clearTimeout(timer);
+      clearTimeout(watchdog);
       ws?.close();
     };
   }, [api]);

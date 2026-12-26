@@ -19,7 +19,8 @@ NODE
 RUN --mount=type=cache,target=/root/.npm npm ci --omit=optional --no-audit --no-fund --fetch-retries=1
 COPY shared/ shared/
 COPY client/ client/
-RUN npm run build
+ARG BUILD_SHA=unknown
+RUN VITE_BUILD_SHA=$BUILD_SHA npm run build
 
 FROM node:24-bookworm-slim
 WORKDIR /app
@@ -30,6 +31,8 @@ COPY package.json ./
 RUN node -e "import('node-llama-cpp').then(({getLlama})=>getLlama({gpu:false,build:'never'}))"
 COPY shared/ shared/
 COPY server/src/ server/src/
+ARG BUILD_SHA=unknown
+ENV BUILD_SHA=$BUILD_SHA
 ENV NODE_ENV=production PORT=3000
 USER node
 EXPOSE 3000

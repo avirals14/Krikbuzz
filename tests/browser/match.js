@@ -27,6 +27,16 @@ test('Chrome: reset answers across real transitions, recover history, cache scor
   });
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
+  const stalled = await browser.newPage();
+  let connections = 0;
+  await stalled.routeWebSocket('**/ws?*', socket => {
+    if (++connections > 1) socket.connectToServer();
+  });
+  await stalled.goto('http://127.0.0.1:' + server.address().port);
+  await stalled.getByText(/Catching up/i).first().waitFor({timeout:5000});
+  await stalled.locator('.heading .live').waitFor({timeout:16000});
+  assert.ok(connections >= 2);
+  await stalled.close();
   const page = await browser.newPage();
   page.setDefaultTimeout(7000);
   const errors = [];
