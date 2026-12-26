@@ -18,11 +18,14 @@ import {
 } from 'lucide-react';
 import './style.css';
 
-const flags = import.meta.glob('../node_modules/flag-icons/flags/4x3/{in,au,gb-eng,nz,pk,za,lk}.svg', {
-  eager: true,
-  import: 'default',
-  query: '?url',
-});
+const flags = import.meta.glob(
+  '../node_modules/flag-icons/flags/4x3/{in,au,gb-eng,nz,pk,za,lk}.svg',
+  {
+    eager: true,
+    import: 'default',
+    query: '?url',
+  },
+);
 const countries = {
   India: 'in',
   Australia: 'au',
@@ -46,13 +49,14 @@ const errors = {
   429: 'Five messages in ten seconds. Try again shortly.',
   503: 'Moderation unavailable. Try again soon.',
 };
-async function api(path = '', body) {
+async function api(path = '', body, signal) {
   const token = saved()?.token;
   const r = await fetch(
     path.startsWith('/api/') ? path : endpoints + path,
     body
       ? {
           method: 'POST',
+          signal,
           headers: {
             'Content-Type': 'application/json',
             ...(token ? { Authorization: 'Bearer ' + token } : {}),
@@ -104,7 +108,7 @@ function useMatch() {
         }
         set((d) => ({ ...d, [key]: value, [key + 'Error']: false }));
       } catch {
-        if (!disposed) set((d) => ({ ...d, [key + 'Error']: true }));
+        if (!disposed && version === requests[key]) set((d) => ({ ...d, [key + 'Error']: true }));
       }
     }
     function sync() {
@@ -150,7 +154,12 @@ function useMatch() {
             ? d
             : {
                 ...d,
-                m: { ...d.m, score: b.score, lastSeq: b.seq, recent: [...d.m.recent.slice(-11), b] },
+                m: {
+                  ...d.m,
+                  score: b.score,
+                  lastSeq: b.seq,
+                  recent: [...d.m.recent.slice(-11), b],
+                },
               },
         );
         sync();
@@ -278,7 +287,11 @@ function Prediction({ p, fan, login }) {
               </button>
             ))}
           </div>
-          <button className="primary" disabled={!!stored || busy || (!pick && !!fan)} onClick={lock}>
+          <button
+            className="primary"
+            disabled={!!stored || busy || (!pick && !!fan)}
+            onClick={lock}
+          >
             {stored
               ? 'Prediction saved'
               : busy
@@ -296,12 +309,21 @@ function Prediction({ p, fan, login }) {
     </section>
   );
 }
-function Talk({ chat, fan, login, failed }) {
+function Talk({ chat, fan, login, failed, scope }) {
   const [ask, mode] = useState(false),
     [msg, type] = useState(''),
     [reply, answer] = useState(''),
     [busy, wait] = useState(false);
   const log = useRef();
+  const pending = useRef(null);
+  useEffect(() => {
+    if (pending.current || ask) {
+      answer('');
+      wait(false);
+      pending.current = null;
+    }
+    return () => pending.current?.abort();
+  }, [scope]);
   useEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight;
   }, [chat?.messages.at(-1)?.id, ask]);
@@ -309,15 +331,22 @@ function Talk({ chat, fan, login, failed }) {
     e.preventDefault();
     if (!ask && !fan) return login();
     if (!msg.trim()) return;
+    const request = new AbortController();
+    pending.current = ask ? request : null;
     wait(true);
     try {
-      const r = await api(ask ? '/ask' : '/chat', ask ? { question: msg } : { text: msg });
+      const r = await api(
+        ask ? '/ask' : '/chat',
+        ask ? { question: msg } : { text: msg },
+        request.signal,
+      );
+      if (request.signal.aborted) return;
       answer(r.answer || '');
       type('');
     } catch (e) {
-      answer(e.message);
+      if (!request.signal.aborted) answer(e.message);
     } finally {
-      wait(false);
+      if (!request.signal.aborted) wait(false);
     }
   }
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -359,7 +388,9 @@ function Talk({ chat, fan, login, failed }) {
           {!chat?.messages.length && (
             <center>
               <MessageCircle />
-              <p>{failed ? 'Chat unavailable' : chat ? 'Start the conversation' : 'Loading chat…'}</p>
+              <p>
+                {failed ? 'Chat unavailable' : chat ? 'Start the conversation' : 'Loading chat…'}
+              </p>
             </center>
           )}
         </div>
@@ -381,7 +412,11 @@ function Talk({ chat, fan, login, failed }) {
               const s = new Speech();
               s.onresult = (e) => type(e.results[0][0].transcript);
               s.onerror = () => answer('Voice input unavailable');
-              s.start();
+              try {
+                s.start();
+              } catch {
+                answer('Voice input unavailable');
+              }
             }}
           >
             <Mic />
@@ -454,7 +489,34 @@ function Card({ card, teams }) {
   ));
 }
 function App() {
-  const { m, status, u, card, chat, board, history, chatError, mError } = useMatch();
+  const {
+    m,
+    status,
+    u,
+    card: latestCard,
+    chat,
+    board,
+    history,
+    chatError,
+    mError,
+    cardError,
+    boardError,
+    historyError,
+    uError,
+  } = useMatch();
+  const card = latestCard?.cycleId === m?.cycleId ? latestCard : null;
+  const recap = u?.recap?.cycleId === m?.cycleId ? u?.recap : null;
+  const selected = useRef(null);
+  async function selectPast(h) {
+    const request = (selected.current = {});
+    view({ loading: true });
+    try {
+      const data = await api('/scorecard?cycleId=' + h.cycleId);
+      if (selected.current === request) view({ data, h });
+    } catch {
+      if (selected.current === request) view({ error: true });
+    }
+  }
   const [fan, setFan] = useState(saved),
     [modal, show] = useState(false),
     [page, nav] = useState('Match'),
@@ -469,7 +531,9 @@ function App() {
     return () => clearTimeout(timer);
   }, [fan]);
   const recent = m?.recent.filter((b) => b.innings === m.innings) || [];
-  const names = Object.fromEntries((card?.innings.at(-1)?.batting || []).map((b) => [b.id, b.name]));
+  const names = Object.fromEntries(
+    (card?.innings.at(-1)?.batting || []).map((b) => [b.id, b.name]),
+  );
   async function notify() {
     if (!fan) return show(true);
     try {
@@ -482,7 +546,8 @@ function App() {
         const { key } = await api('/alerts');
         if (!key) throw Error();
         const sub =
-          old || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }));
+          old ||
+          (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }));
         const res = await fetch(endpoints + '/alerts', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + fan.token },
@@ -524,7 +589,12 @@ function App() {
               </button>
             ))}
           </nav>
-          <button aria-label="Wicket alerts" title="Wicket alerts" aria-pressed={alert} onClick={notify}>
+          <button
+            aria-label="Wicket alerts"
+            title="Wicket alerts"
+            aria-pressed={alert}
+            onClick={notify}
+          >
             <Bell />
           </button>
           <button
@@ -581,7 +651,8 @@ function App() {
                       CRR <strong>{m.score.runRate.toFixed(2)}</strong>{' '}
                       {m.target ? (
                         <>
-                          &nbsp; Need {m.remainingRuns} off {m.remainingBalls} · RRR {m.requiredRunRate}
+                          &nbsp; Need {m.remainingRuns} off {m.remainingBalls} · RRR{' '}
+                          {m.requiredRunRate}
                         </>
                       ) : (
                         <> · {team.name} batting</>
@@ -644,7 +715,15 @@ function App() {
                                     ? 'Wicket'
                                     : b.extraType || b.runs + ' run' + (b.runs === 1 ? '' : 's')}
                                 </b>
-                                <p>{line?.line || 'Commentary coming…'}</p>
+                                <p>
+                                  {line?.line ||
+                                    (b.isWicket
+                                      ? 'Wicket!'
+                                      : b.totalRuns === 0
+                                        ? 'Dot ball.'
+                                        : b.totalRuns +
+                                          (b.totalRuns === 1 ? ' run added.' : ' runs added.'))}
+                                </p>
                               </div>
                               <strong>
                                 {b.score.runs}/{b.score.wickets}
@@ -654,11 +733,21 @@ function App() {
                         })}
                       </>
                     ) : tab === 'Scorecard' ? (
-                      <Card card={card} teams={m.teams} />
+                      cardError ? (
+                        <p>Scorecard unavailable.</p>
+                      ) : (
+                        <Card card={card} teams={m.teams} />
+                      )
                     ) : (
                       <div className="card">
-                        <h3>{u?.recap?.summary || 'Highlights arrive at the end of the innings.'}</h3>
-                        {u?.recap?.highlights.map((h) => (
+                        <h3>
+                          {recap
+                            ? 'Innings ' + recap.innings + ' · ' + recap.summary
+                            : uError
+                              ? 'Highlights unavailable.'
+                              : 'Highlights arrive at the end of the innings.'}
+                        </h3>
+                        {recap?.highlights.map((h) => (
                           <p key={h}>{h}</p>
                         ))}
                       </div>
@@ -672,7 +761,13 @@ function App() {
                     fan={fan}
                     login={() => show(true)}
                   />
-                  <Talk chat={chat} failed={chatError} fan={fan} login={() => show(true)} />
+                  <Talk
+                    scope={m.cycleId + ':' + m.innings}
+                    chat={chat}
+                    failed={chatError}
+                    fan={fan}
+                    login={() => show(true)}
+                  />
                 </aside>
               </div>
             ) : (
@@ -688,22 +783,46 @@ function App() {
                         #{i + 1} <b>{b.name}</b> {b.played} picks <strong>{b.points} pts</strong>
                       </article>
                     ))}
-                    {!board?.leaderboard.length && <p>No settled predictions yet.</p>}
+                    {!board?.leaderboard.length && (
+                      <p>
+                        {boardError
+                          ? 'Rankings unavailable.'
+                          : board
+                            ? 'No settled predictions yet.'
+                            : 'Loading rankings…'}
+                      </p>
+                    )}
                   </>
                 ) : (
                   <>
                     {history?.history.map((h) => (
-                      <button
-                        className="row"
-                        key={h.cycleId}
-                        onClick={async () => view(await api('/scorecard?cycleId=' + h.cycleId))}
-                      >
+                      <button className="row" key={h.cycleId} onClick={() => selectPast(h)}>
                         {h.home} vs {h.away} · {new Date(h.completedAt).toLocaleString()}{' '}
                         <ChevronRight />
                       </button>
                     ))}
-                    {!history?.history.length && <p>No finished matches yet.</p>}
-                    {past && <Card card={past} />}
+                    {!history?.history.length && (
+                      <p>
+                        {historyError
+                          ? 'History unavailable.'
+                          : history
+                            ? 'No finished matches yet.'
+                            : 'Loading history…'}
+                      </p>
+                    )}
+                    {past?.loading && <p role="status">Loading scorecard…</p>}
+                    {past?.error && (
+                      <p role="alert">Scorecard unavailable. Select a match to retry.</p>
+                    )}
+                    {past?.data && (
+                      <>
+                        <h2>
+                          {past.h.home} vs {past.h.away} ·{' '}
+                          {new Date(past.h.completedAt).toLocaleString()}
+                        </h2>
+                        <Card card={past.data} />
+                      </>
+                    )}
                   </>
                 )}
               </section>

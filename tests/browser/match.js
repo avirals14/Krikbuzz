@@ -1,0 +1,121 @@
+// Run after npm run build with Chrome and playwright-core available via NODE_PATH.
+import { createRequire } from 'node:module';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { isolatedPool } from '../database.js';
+import { migrate, seed } from '../../server/src/db/migrate.js';
+import { createAppServer } from '../../server/src/app.js';
+import { deliver } from '../../server/src/simulation/deliver.js';
+
+const { chromium } = createRequire(import.meta.url)('playwright-core');
+
+test('Chrome: reset answers across real transitions, recover history, cache scorecard', async (t) => {
+  delete process.env.AI_URL;
+  delete process.env.LOCAL_MODEL;
+  const pool = await isolatedPool(t);
+  await migrate(pool);
+  await seed(pool);
+  const dot = () => deliver(pool, 'demo', { random: () => 0 });
+  for (let n = 0; n < 119; n++) await dot();
+  const server = createAppServer({ pool, jwtSecret: 'b'.repeat(40) }).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => {
+    server.hub.close();
+    server.close();
+  });
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(7000);
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const click = (name) => page.getByRole('button', { name, exact: true }).click();
+  const wait = (text) => page.getByText(text).first().waitFor();
+  // Exercise browser wiring without contacting a speech service or push provider.
+  const cdp = await page.context().newCDPSession(page);
+  let registration;
+  cdp.on('ServiceWorker.workerRegistrationUpdated', ({ registrations }) => {
+    registration = registrations.find((r) => !r.isDeleted)?.registrationId ?? registration;
+  });
+  await cdp.send('ServiceWorker.enable');
+  await page.context().grantPermissions(['notifications']);
+  await page.addInitScript(() => {
+    window.SpeechRecognition = class {
+      start() {
+        this.onresult({ results: [[{ transcript: 'How many sixes?' }]] });
+      }
+    };
+  });
+  await page.goto('http://127.0.0.1:' + server.address().port);
+  await page.waitForSelector('.score');
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  const origin = new URL(page.url()).origin;
+  await cdp.send('ServiceWorker.deliverPushMessage', {
+    origin,
+    registrationId: registration,
+    data: JSON.stringify({ score: '12/1', seq: 99 }),
+  });
+  await page.waitForFunction(async () =>
+    (await (await navigator.serviceWorker.ready).getNotifications()).some(
+      (n) => n.title === 'Wicket! 12/1',
+    ),
+  );
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 850 });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+  }
+  await page.setViewportSize({ width: 390, height: 850 });
+  await wait('Dot ball.');
+  await click('Ask the match');
+  await click('Dictate question');
+  assert.equal(await page.getByLabel('Question', { exact: true }).inputValue(), 'How many sixes?');
+  await click('Who is the top scorer?');
+  await click('Send');
+  await wait(/Current innings/);
+  const last = await dot();
+  await wait(/2nd innings/);
+  await page.getByText(/Current innings/).waitFor({ state: 'hidden' });
+  await pool.query(
+    "INSERT INTO innings_summaries SELECT id,'First complete','[]'::jsonb,false FROM innings WHERE number=1",
+  );
+  await click('Highlights');
+  await wait('Innings 1 · First complete');
+  const pending = Promise.withResolvers();
+  await page.route('**/demo/ask', (route) => pending.resolve(route));
+  await click('How many sixes?');
+  await click('Send');
+  const route = await pending.promise;
+  const winning = await deliver(pool, 'demo', { random: () => 0.5 });
+  assert.equal(winning.innings, 2);
+  await wait(/1st innings/);
+  await wait(/Highlights arrive/);
+  await route.fulfill({ json: { answer: 'STALE ANSWER' } }).catch(() => {});
+  await page.waitForTimeout(250);
+  assert.equal(await page.getByText('STALE ANSWER').count(), 0);
+  await click('History');
+  await page.locator('button.row').first().waitFor();
+  await page
+    .context()
+    .route(/scorecard[?]cycleId=/, (r) => r.fulfill({ status: 503 }), { times: 1 });
+  await page.locator('button.row').first().click();
+  await wait('Scorecard unavailable.');
+  await page.locator('button.row').first().click();
+  await page.waitForSelector('table');
+  assert.equal(await page.locator('table').count(), 4);
+  await click('Match');
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await page.context().setOffline(true);
+  await page.reload();
+  await page.waitForSelector('.score');
+  await click('Scorecard');
+  await page.waitForSelector('table');
+  assert.deepEqual(errors, []);
+  t.diagnostic(
+    'First innings closed at ' +
+      last.seq +
+      ', chase ended at ' +
+      winning.seq +
+      ', historical and offline tables rendered',
+  );
+});
