@@ -108,14 +108,16 @@ function App() {
   const names = Object.fromEntries(
     (card?.innings.at(-1)?.batting || []).map((b) => [b.id, b.name]),
   );
-  async function notify() {
+  const [milestones, setMilestones] = useState(localStorage.milestones === 'yes');
+  const [preferred, prefer] = useState(localStorage.preferred || '');
+  async function notify(save = false) {
     if (!fan) return show(true);
     try {
       if (!('Notification' in window) || (await Notification.requestPermission()) !== 'granted')
         return window.alert('Enable notifications in your browser first.');
       const reg = await navigator.serviceWorker.ready;
       const old = await reg.pushManager.getSubscription();
-      if (alert) await old?.unsubscribe();
+      if (alert && !save) await old?.unsubscribe();
       else {
         const { key } = await api('/alerts');
         if (!key) throw Error();
@@ -125,9 +127,17 @@ function App() {
         const res = await fetch(endpoints + '/alerts', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + fan.token },
-          body: JSON.stringify(sub),
+          body: JSON.stringify({ ...sub.toJSON(), team: preferred || null, milestones }),
         });
         if (!res.ok) throw Error();
+      }
+      localStorage.milestones = milestones ? 'yes' : 'no';
+      localStorage.preferred = preferred;
+      if (save) {
+        localStorage.alerts = 'on';
+        setAlert(true);
+        window.alert('Alert preferences saved');
+        return;
       }
       localStorage.alerts = alert ? 'off' : 'on';
       setAlert(!alert);
@@ -193,7 +203,7 @@ function App() {
             aria-label="Wicket alerts"
             title="Wicket alerts"
             aria-pressed={alert}
-            onClick={notify}
+            onClick={() => notify()}
           >
             <Bell />
           </button>
@@ -224,16 +234,52 @@ function App() {
                 ● {status}
               </span>
             </div>
+            {status !== 'Live' && m.recent.at(-1)?.timestamp && (
+              <p>Last delivery · {new Date(m.recent.at(-1).timestamp).toLocaleString()}</p>
+            )}
             {page === 'Profile' ? (
-              <Profile
-                fan={fan}
-                login={() => show(true)}
-                logout={() => {
-                  localStorage.removeItem('fan');
-                  setFan(null);
-                }}
-                board={board}
-              />
+              <>
+                {fan && (
+                  <section className="box">
+                    <h2>Wicket alerts</h2>
+                    <label>
+                      Fixtures{' '}
+                      <select value={preferred} onChange={(e) => prefer(e.target.value)}>
+                        <option value="">All teams</option>
+                        {m.teams.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.name}
+                          </option>
+                        ))}
+                        {preferred && !m.teams.some((t) => t.id === preferred) && (
+                          <option value={preferred}>Saved team</option>
+                        )}
+                      </select>
+                    </label>
+                    <p>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={milestones}
+                          onChange={(e) => setMilestones(e.target.checked)}
+                        />{' '}
+                        Include batting fifties and hundreds
+                      </label>
+                    </p>
+                    <button onClick={() => notify(true)}>Enable and save alerts</button>
+                    {alert && <button onClick={() => notify()}>Disable alerts</button>}
+                  </section>
+                )}
+                <Profile
+                  fan={fan}
+                  login={() => show(true)}
+                  logout={() => {
+                    localStorage.removeItem('fan');
+                    setFan(null);
+                  }}
+                  board={board}
+                />
+              </>
             ) : page === 'Match' ? (
               <div className="layout">
                 <div className="left">

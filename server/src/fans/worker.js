@@ -58,8 +58,9 @@ async function processJob({ data: { match, seq, innings, slug } }) {
       fallback,
     ]);
   } else {
-    const { ball: b, lines, variants } = await deliveryContext(pool, match, seq);
-    if (b.dismissed) void notify(pool, b).catch(() => console.error('Alert unavailable'));
+    const { ball: b, lines, variants, milestone } = await deliveryContext(pool, match, seq);
+    if (b.dismissed || milestone)
+      void notify(pool, b, milestone).catch(() => console.error('Alert unavailable'));
     const { index, fallback } = await choose(
       pool,
       'commentary',

@@ -3,9 +3,9 @@ import { phrases } from './phrases.js';
 // Inputs are confined to this innings through the delivery being described.
 export async function deliveryContext(db, match, seq) {
   const { rows } = await db.query(
-    `SELECT b.*,p.name,i.state->>'target' target,e.trials,e.home_wins
+    `SELECT b.*,p.name,c.home_team_id,c.away_team_id,i.state->>'target' target,e.trials,e.home_wins
  FROM balls b JOIN players p ON p.id=b.striker JOIN innings i ON i.id=b.innings_id
- LEFT JOIN win_estimates e USING(match_id,seq)
+ JOIN match_cycles c ON c.id=b.cycle_id LEFT JOIN win_estimates e ON e.match_id=b.match_id AND e.seq=b.seq
  WHERE b.innings_id=(SELECT innings_id FROM balls WHERE match_id=$1 AND seq=$2)
  AND b.seq<=$2 ORDER BY b.seq DESC`,
     [match, seq],
@@ -70,6 +70,7 @@ export function describe(rows) {
               ? b.total_runs + ' more!'
               : 'A dot!';
   return {
+    milestone,
     lines: labels.map((x) => x + ' ' + fact),
     variants: {
       analytical: call + ' ' + analysis,

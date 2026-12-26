@@ -50,9 +50,12 @@ test('Chrome: reset answers across real transitions, recover history, cache scor
       }
     };
   });
+  await page.goto('http://127.0.0.1:'+server.address().port+'/api/health');
+  await page.evaluate(()=>caches.open('krikbuzz-live-3').then(c=>c.put('/old',new Response('stale'))));
   await page.goto('http://127.0.0.1:' + server.address().port);
   await page.waitForSelector('.score');
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  assert.equal(await page.evaluate(()=>caches.has('krikbuzz-live-3')),false);
   const origin = new URL(page.url()).origin;
   await cdp.send('ServiceWorker.deliverPushMessage', {
     origin,
@@ -145,6 +148,10 @@ test('Chrome: reset answers across real transitions, recover history, cache scor
   await page.waitForSelector('.score');
   await click('Scorecard');
   await page.waitForSelector('table');
+  await click('History');
+  await page.locator('button.row').first().click();
+  await page.waitForSelector('table');
+  assert.equal(await page.evaluate(async()=>!!await caches.match('/api/matches/demo/profile')),false);
   assert.deepEqual(errors, []);
   t.diagnostic(
     'First innings closed at ' +

@@ -60,6 +60,9 @@ test(
     assert.equal((await api('alerts', { ...sub, keys: { auth: '', p256dh: '' } })).status, 400);
     assert.equal((await api('alerts', sub)).status, 204);
     assert.equal((await api('alerts', sub)).status, 204);
+    const team=(await db.query("SELECT id FROM teams LIMIT 1")).rows[0].id;
+    assert.equal((await api('alerts',{...sub,team,milestones:true})).status,204);
+    assert.deepEqual((await db.query('SELECT milestones,team_id FROM push_subscriptions')).rows,[{milestones:true,team_id:team}]);
     assert.equal((await db.query('SELECT endpoint FROM push_subscriptions')).rowCount, 1);
     const dot = () => deliver(db, 'demo', { random: () => 0 });
     await Promise.all([prepareOpening(db), prepareOpening(db)]);

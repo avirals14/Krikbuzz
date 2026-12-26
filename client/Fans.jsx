@@ -260,7 +260,7 @@ export function Talk({ chat, fan, login, failed, scope, jump }) {
             type="button"
             aria-label="Dictate question"
             onClick={() => {
-              const s = new Speech();
+              const s = new Speech();s.lang='en-IN';s.interimResults=false;
               s.onresult = (e) => type(e.results[0][0].transcript);
               s.onerror = () => answer('Voice input unavailable');
               try {
