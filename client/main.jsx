@@ -1,3 +1,4 @@
+import { Community, Rankings } from './Community.jsx';
 import { Archive, Scenario } from './Replay.jsx';
 import { Analytics } from './Analytics.jsx';
 import { useMatch } from './useMatch.js';
@@ -63,6 +64,7 @@ function App() {
     m,
     status,
     probability,
+    community,
     u,
     card: latestCard,
     chat,
@@ -395,6 +397,13 @@ function App() {
                     fan={fan}
                     login={() => show(true)}
                   />
+                  <Community
+                    key={m.cycleId}
+                    data={community}
+                    m={m}
+                    fan={fan}
+                    login={() => show(true)}
+                  />
                 </aside>
               </div>
             ) : (
@@ -405,20 +414,7 @@ function App() {
                       <Trophy /> Fan rankings
                     </h2>
                     <p>Exact picks earn 10 points, adjacent picks earn 3.</p>
-                    {board?.leaderboard.map((b, i) => (
-                      <article key={b.id}>
-                        #{i + 1} <b>{b.name}</b> {b.played} picks <strong>{b.points} pts</strong>
-                      </article>
-                    ))}
-                    {!board?.leaderboard.length && (
-                      <p>
-                        {boardError
-                          ? 'Rankings unavailable.'
-                          : board
-                            ? 'No settled predictions yet.'
-                            : 'Loading rankings…'}
-                      </p>
-                    )}
+                    <Rankings board={board} failed={boardError} />
                   </>
                 ) : (
                   <>

@@ -1,5 +1,6 @@
+import { Performance } from './Community.jsx';
 import React, { useState, useEffect, useRef } from 'react';
-import { X, Trophy, LogOut } from 'lucide-react';
+import { X, LogOut } from 'lucide-react';
 export function Brand() {
   return (
     <svg viewBox="0 0 44 44" aria-hidden="true" className="crest">
@@ -86,20 +87,13 @@ export function Profile({ fan, login, logout, board }) {
         </button>
       </section>
     );
-  const rank = board?.leaderboard.findIndex((b) => b.id === fan.user.id);
-  const row = rank >= 0 ? board.leaderboard[rank] : null;
   return (
     <section className="box profile">
       <h2>{fan.user.name}</h2>
       <p>
         {fan.user.role} · {fan.user.email}
       </p>
-      <h3>
-        <Trophy />{' '}
-        {row
-          ? 'Rank #' + (rank + 1) + ' · ' + row.points + ' points · ' + row.played + ' predictions'
-          : 'No entry in the top 100 yet'}
-      </h3>
+      <Performance key={fan.user.id} board={board} />
       <button className="link" onClick={logout}>
         <LogOut />
         Sign out

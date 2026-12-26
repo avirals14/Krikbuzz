@@ -1,3 +1,4 @@
+import { ResultCard } from './Community.jsx';
 import React, { useState, useEffect } from 'react';
 import { api } from './api.js';
 import { analyse } from '../shared/analytics.js';
@@ -105,6 +106,7 @@ export function Archive({ past, back }) {
         <Timeline fixture={past.h} />
       ) : (
         <>
+          <ResultCard past={past} />
           <Card card={past.data} />
           <ArchiveAnalysis card={past.data} />
         </>

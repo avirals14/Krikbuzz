@@ -1,4 +1,5 @@
-import { ask,askSchema } from './analyst.js';
+import { communityRoutes, changed } from './community.js';
+import { ask, askSchema } from './analyst.js';
 import { rankings, approvedChat, updates } from './reads.js';
 import { shared } from '../realtime/cache.js';
 import { Router } from 'express';
@@ -30,6 +31,7 @@ export function fanRouter({ pool, jwtSecret, redis }) {
     req.match = m;
     next();
   }
+  communityRoutes(router, auth, match, pool, redis);
   alerts(router, auth, match, pool);
   router.post('/:id/predictions', auth, match, async (req, res) => {
     if (req.user.role !== 'fan') return res.sendStatus(403);
@@ -57,13 +59,21 @@ export function fanRouter({ pool, jwtSecret, redis }) {
       );
       return result.rowCount ? null : 'ALREADY_PREDICTED';
     });
+    if (!status) changed(redis, req.match.slug);
     return status ? res.status(409).json({ error: { code: status } }) : res.status(201).json(p);
   });
   router.get('/:id/leaderboard', match, async (req, res) => {
-    res.json(await shared(pool,'board:'+req.match.id,req.match.last_seq,()=>rankings(pool,req.match.id)));
+    const scope = req.query.scope ?? 'lifetime';
+    if (!['lifetime', 'cycle', 'daily'].includes(scope)) return bad(res);
+    const key = scope === 'lifetime' ? 'board:' : 'board:' + scope + ':';
+    res.json(
+      await shared(pool, key + req.match.id, req.match.last_seq, () =>
+        rankings(pool, req.match.id, scope),
+      ),
+    );
   });
   router.get('/:id/chat', match, async (req, res) => {
-    res.json(await approvedChat(pool,req.match.id));
+    res.json(await approvedChat(pool, req.match.id));
   });
   router.post('/:id/chat', auth, match, async (req, res) => {
     const input = z.string().trim().min(1).max(300).safeParse(req.body?.text);
@@ -102,10 +112,10 @@ export function fanRouter({ pool, jwtSecret, redis }) {
   router.post('/:id/ask', match, async (req, res) => {
     const q = askSchema.safeParse(req.body);
     if (!q.success) return bad(res);
-    res.json(await ask(pool,req.match,q.data));
+    res.json(await ask(pool, req.match, q.data));
   });
   router.get('/:id/updates', match, async (req, res) => {
-    res.json(await updates(pool,req.match.id));
+    res.json(await updates(pool, req.match.id));
   });
   return router;
 }

@@ -100,6 +100,7 @@ export function useMatch(api) {
           chat: 'chat',
           analytics: 'analytics',
           probability: 'probability',
+          community: 'community',
         }[b.type];
         if (key && b.cycleId === cycle) apply({ [key]: b.data });
       };

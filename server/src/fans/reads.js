@@ -1,11 +1,13 @@
 import { phrases } from './phrases.js';
-export async function rankings(pool, id) {
+export async function rankings(pool, id, scope = 'lifetime') {
   const { rows } = await pool.query(
     `SELECT u.id,u.name,sum(p.points)::int AS points,count(*)::int AS played
       FROM predictions p JOIN users u ON u.id=p.user_id JOIN overs o ON o.id=p.over_id
       JOIN innings i ON i.id=o.innings_id JOIN match_cycles c ON c.id=i.cycle_id
-      WHERE c.match_id=$1 AND p.points IS NOT NULL GROUP BY u.id ORDER BY points DESC,u.id LIMIT 100`,
-    [id],
+      WHERE c.match_id=$1 AND p.points IS NOT NULL
+      AND ($2<>'cycle' OR c.id=(SELECT current_cycle_id FROM matches WHERE id=$1))
+      AND ($2<>'daily' OR EXISTS(SELECT FROM balls b WHERE b.over_id=o.id AND b.legal_after%6=0 AND b.legal_after>b.legal_before AND b.created_at>=date_trunc('day',now(),'UTC'))) GROUP BY u.id ORDER BY points DESC,u.id LIMIT 100`,
+    [id, scope],
   );
   return { leaderboard: rows };
 }

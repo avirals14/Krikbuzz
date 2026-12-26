@@ -46,7 +46,7 @@ test(
               },
               body: JSON.stringify(body),
             }
-          : {},
+          : { headers: { Authorization: 'Bearer ' + issueToken(rows[i].id, secret) } },
       );
     const sub = {
       endpoint: 'https://fcm.googleapis.com/fcm/send/test-only',
@@ -97,6 +97,23 @@ test(
       board.leaderboard.map((p) => p.points),
       [10, 3, 0],
     );
+    for (const scope of ['daily', 'cycle'])
+      assert.deepEqual(await (await api('leaderboard?scope=' + scope)).json(), board);
+    const profile = await (await api('profile')).json();
+    assert.deepEqual(
+      [profile.rank, profile.points, profile.played, profile.correct, profile.streak],
+      [1, 10, 2, 1, 1],
+    );
+    assert.equal(profile.picks[0].actual, '0-5');
+    const { cycleId } = profile.picks[0];
+    for (const status of [201, 409])
+      assert.equal((await api('community', { cycleId, choice: 'away' })).status, status);
+    const reactions = await Promise.all(
+      Array.from({ length: 6 }, () =>
+        api('community', { cycleId, emoji: String.fromCodePoint(0x1f525) }),
+      ),
+    );
+    assert.deepEqual(reactions.map((r) => r.status).sort(), [201, 201, 201, 201, 201, 429]);
     assert.match(
       (await (await api('ask', { question: 'Who is the top scorer?' })).json()).answer,
       /0 runs/,

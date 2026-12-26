@@ -26,7 +26,9 @@ export async function api(path = '', body, signal) {
           },
           body: JSON.stringify(body),
         }
-      : {},
+      : token && path === '/profile'
+        ? { cache: 'no-store', headers: { Authorization: 'Bearer ' + token } }
+        : {},
   );
   if (!r.ok) {
     const code = (await r.json().catch(() => null))?.error?.code;

@@ -122,6 +122,8 @@ test('Chrome: reset answers across real transitions, recover history, cache scor
   await page.locator('button.row').first().click();
   await page.waitForSelector('table');
   assert.equal(await page.locator('.card > table').count(), 4);
+  await click('Create result card');
+  await wait('Save result image');
   await click('Replay match');
   await wait('Replay · #1 ·');
   await click('Next');

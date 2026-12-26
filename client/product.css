@@ -452,3 +452,5 @@ summary:focus-visible {
 .timeline button:disabled{opacity:.55}
 .scenarios form{display:flex;gap:8px;flex-wrap:wrap}
 .timeline .plot-controls button{min-height:40px}
+
+.community { order: 5; }
