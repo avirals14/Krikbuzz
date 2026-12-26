@@ -31,3 +31,11 @@ Room writer, caches and rich opt-in in server/src/realtime, shared reads in fans
 ### Phase 2 · e4dc839
 
 shared/analytics.js, simulation/analytics.js, client/Analytics.jsx, Docker build context, REST and UI wiring. Native responsive SVG with equivalent tables. Node suite 35/35, production frontend build and Chrome passed. Tests cover extras, windows, phases, stored chase totals, historical cutoffs and all seven requested widths. No dedicated analytics throughput benchmark yet. See [metric definitions](ANALYTICS.md). Next implement deterministic remaining-match simulation with asynchronous persistence.
+
+### Phase 3 · d68b976 and test port fix 5a29ed8
+
+server/src/odds, migration 007, live supervisor, probability history REST, opt-in socket and Analysis display. See [benchmark](PROBABILITY.md). Docker rehearsal on port 3300 and Chrome passed. A fetch-restricted local port required node:http for one test. 36/36 passed afterwards. The separate 50-client run through Compose lasted 120.009 s with 2,400/2,400 receives, p95 48 ms, max 243 ms, zero sequence or deadline failures, 11.71 ms recovery and zero backlog. Local only.
+
+### Phase 4 · 40c5444
+
+server/src/fans/analyst.js and tools.js, scenario worker thread, client context, benchmark corpus and integration coverage. The suite passed 37/37 after fixing a singular noun expectation. [117 questions](ANALYST.md) passed with model on and off. Local classification only confirmed 11/80 supported intents. Deterministic tool execution remains authoritative. One-turn context, limited syntax and no physical microphone test.

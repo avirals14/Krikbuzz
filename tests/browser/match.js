@@ -29,7 +29,10 @@ test('Chrome: reset answers across real transitions, recover history, cache scor
   const page = await browser.newPage();
   page.setDefaultTimeout(7000);
   const errors = [];
-  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('pageerror', (e) => {
+    console.log(e.message);
+    errors.push(e.message);
+  });
   const click = (name) => page.getByRole('button', { name, exact: true }).click();
   const wait = (text) => page.getByText(text).first().waitFor();
   // Exercise browser wiring without contacting a speech service or push provider.
@@ -67,6 +70,11 @@ test('Chrome: reset answers across real transitions, recover history, cache scor
   }
   await page.setViewportSize({ width: 390, height: 850 });
   await wait('Dot ball.');
+  await click('Use dark theme');
+  await page.locator('.player-name').first().click();
+  await page.getByRole('dialog').waitFor();
+  await page.keyboard.press('Escape');
+  await click('Use light theme');
   await click('Analysis');
   await page.waitForSelector('.analysis .plot');
   for (const width of [320, 360, 390, 430, 768, 1024, 1440]) {
@@ -77,7 +85,8 @@ test('Chrome: reset answers across real transitions, recover history, cache scor
   await click('Worm');
   await click('Run rates');
   await click('Live feed');
-  await click('Ask the match');
+  await click('Ask AI');
+  await page.getByLabel('Question', { exact: true }).waitFor();
   await click('Dictate question');
   assert.equal(await page.getByLabel('Question', { exact: true }).inputValue(), 'How many sixes?');
   await click('Who is the top scorer?');

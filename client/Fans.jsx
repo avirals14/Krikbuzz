@@ -1,0 +1,282 @@
+import React, { useRef, useState, useEffect } from 'react';
+import {
+  ChevronRight,
+  Target,
+  X,
+  ArrowUpRight,
+  Send,
+  MessageCircle,
+  Mic,
+  Sparkles,
+  Timer,
+} from 'lucide-react';
+import { api } from './api.js';
+export function Login({ close, done }) {
+  const [signup, toggle] = useState(false),
+    [error, fail] = useState(''),
+    [busy, wait] = useState(false);
+  const dialog = useRef();
+  useEffect(() => {
+    dialog.current.showModal();
+  }, []);
+  async function submit(e) {
+    e.preventDefault();
+    wait(true);
+    try {
+      const f = await api(
+        '/api/auth/' + (signup ? 'signup' : 'login'),
+        Object.fromEntries(new FormData(e.target)),
+      );
+      f.expires = Date.now() + 3595000;
+      localStorage.setItem('fan', JSON.stringify(f));
+      done(f);
+      close();
+    } catch (e) {
+      fail(e.message);
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <dialog ref={dialog} onCancel={close}>
+      <button className="close" aria-label="Close" onClick={close}>
+        <X />
+      </button>
+      <h2>{signup ? 'Join Krikbuzz' : 'Sign in'}</h2>
+      <form onSubmit={submit}>
+        {signup && (
+          <label>
+            Display name
+            <input name="name" maxLength="80" required />
+          </label>
+        )}
+        <label>
+          Email
+          <input name="email" type="email" required />
+        </label>
+        <label>
+          Password
+          <input name="password" type="password" minLength="8" required />
+        </label>
+        <p role="alert">{error}</p>
+        <button className="primary" disabled={busy}>
+          {busy ? 'Please wait…' : signup ? 'Create account' : 'Sign in'}
+        </button>
+      </form>
+      <button
+        className="link"
+        onClick={() => {
+          toggle(!signup);
+          fail('');
+        }}
+      >
+        {signup ? 'Already registered? Sign in' : 'New fan? Create an account'}
+      </button>
+    </dialog>
+  );
+}
+export function Prediction({ p, fan, login, match }) {
+  const key = fan && p ? 'pick' + fan.user.id + p.cycleId + p.innings + '-' + p.over : '';
+  const [pick, choose] = useState(''),
+    [msg, say] = useState(''),
+    [busy, wait] = useState(false);
+  const stored = localStorage.getItem(key);
+  async function lock() {
+    if (!fan) return login();
+    wait(true);
+    try {
+      await api('/predictions', { ...p, bucket: pick });
+      localStorage.setItem(key, pick);
+      say('Prediction saved.');
+    } catch (e) {
+      say(e.message);
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <section className="box predict">
+      <h2>
+        <Target />
+        Predict the over <small>+10 pts</small>
+      </h2>
+      {p ? (
+        <>
+          <p>
+            How many runs in <b>over {p.over}</b>?
+          </p>
+          <div className="pick-time">
+            <Timer />
+            {p.over === match.currentOver
+              ? 'Locks on the next delivery'
+              : 6 - (match.legalBalls % 6) + ' legal balls until this over ends'}
+          </div>
+          <div className="choices">
+            {['0-5', '6-10', '11+'].map((x) => (
+              <button
+                key={x}
+                disabled={!!stored || busy}
+                aria-pressed={(stored || pick) === x}
+                onClick={() => choose(x)}
+              >
+                {x}
+              </button>
+            ))}
+          </div>
+          <button
+            className="primary"
+            disabled={!!stored || busy || (!pick && !!fan)}
+            onClick={lock}
+          >
+            {stored
+              ? 'Prediction saved'
+              : busy
+                ? 'Saving…'
+                : fan
+                  ? 'Lock prediction'
+                  : 'Sign in to predict'}{' '}
+            <ChevronRight size={17} />
+          </button>
+          {!stored && msg && <p role="status">{msg}</p>}
+        </>
+      ) : (
+        <p>Waiting for the next prediction window.</p>
+      )}
+    </section>
+  );
+}
+export function Talk({ chat, fan, login, failed, scope, jump }) {
+  const [ask, mode] = useState(false),
+    [msg, type] = useState(''),
+    [reply, answer] = useState(''),
+    [busy, wait] = useState(false);
+  const log = useRef();
+  const field = useRef();
+  useEffect(() => {
+    if (!jump) return;
+    mode(true);
+    answer('');
+    type('');
+    field.current?.focus();
+    field.current?.scrollIntoView({ block: 'center' });
+  }, [jump]);
+  const pending = useRef(null);
+  const context = useRef();
+  useEffect(() => {
+    context.current = undefined;
+    if (pending.current || ask) {
+      answer('');
+      wait(false);
+      pending.current = null;
+    }
+    return () => pending.current?.abort();
+  }, [scope]);
+  useEffect(() => {
+    if (log.current) log.current.scrollTop = log.current.scrollHeight;
+  }, [chat?.messages.at(-1)?.id, ask]);
+  async function send(e) {
+    e.preventDefault();
+    if (!ask && !fan) return login();
+    if (!msg.trim()) return;
+    const request = new AbortController();
+    pending.current = ask ? request : null;
+    wait(true);
+    try {
+      const r = await api(
+        ask ? '/ask' : '/chat',
+        ask ? { question: msg, context: context.current } : { text: msg },
+        request.signal,
+      );
+      if (request.signal.aborted) return;
+      if (ask) context.current = r.context;
+      answer(
+        r.answer ? r.answer + (r.evidence?.through ? ' · through #' + r.evidence.through : '') : '',
+      );
+      type('');
+    } catch (e) {
+      if (!request.signal.aborted) answer(e.message);
+    } finally {
+      if (!request.signal.aborted) wait(false);
+    }
+  }
+  const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+  return (
+    <section className="box talk">
+      <div className="tabs">
+        {['Fan chat', 'Ask the match'].map((x, i) => (
+          <button
+            key={x}
+            disabled={busy}
+            aria-pressed={ask === !!i}
+            onClick={() => {
+              mode(!!i);
+              answer('');
+              type('');
+            }}
+          >
+            {i ? <Sparkles /> : <MessageCircle />}
+            {x}
+          </button>
+        ))}
+      </div>
+      {ask ? (
+        <div className="ask">
+          <p>Ask about this innings</p>
+          {['Who is the top scorer?', 'How many sixes?', 'What is the run rate?'].map((x) => (
+            <button key={x} onClick={() => type(x)}>
+              {x} <ArrowUpRight size={14} />
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div className="messages" ref={log} role="log">
+          {chat?.messages.map((c) => (
+            <p key={c.id}>
+              <b>{c.name}</b> {c.text}
+            </p>
+          ))}
+          {!chat?.messages.length && (
+            <center>
+              <MessageCircle />
+              <p>
+                {failed ? 'Chat unavailable' : chat ? 'Start the conversation' : 'Loading chat…'}
+              </p>
+            </center>
+          )}
+        </div>
+      )}
+      <div aria-live="polite">{reply}</div>
+      <form onSubmit={send}>
+        <input
+          ref={field}
+          aria-label={ask ? 'Question' : 'Chat message'}
+          maxLength={ask ? 250 : 300}
+          value={msg}
+          onChange={(e) => type(e.target.value)}
+          placeholder={ask ? 'Ask a question…' : 'Say something…'}
+        />
+        {ask && Speech && (
+          <button
+            type="button"
+            aria-label="Dictate question"
+            onClick={() => {
+              const s = new Speech();
+              s.onresult = (e) => type(e.results[0][0].transcript);
+              s.onerror = () => answer('Voice input unavailable');
+              try {
+                s.start();
+              } catch {
+                answer('Voice input unavailable');
+              }
+            }}
+          >
+            <Mic />
+          </button>
+        )}
+        <button aria-label="Send" disabled={busy}>
+          {busy ? '…' : <Send />}
+        </button>
+      </form>
+    </section>
+  );
+}

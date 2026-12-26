@@ -3,22 +3,22 @@ import { useMatch } from './useMatch.js';
 import React, { useState, useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-  Activity,
   Radio,
   History,
   Trophy,
-  Send,
-  Mic,
-  Sparkles,
   Bell,
-  Target,
-  MessageCircle,
-  ChevronRight,
-  X,
   UserRound,
-  ArrowUpRight,
+  ChevronRight,
+  Sun,
+  Moon,
+  Sparkles,
 } from 'lucide-react';
+import { Login, Talk, Prediction } from './Fans.jsx';
+import { Card } from './Card.jsx';
+import { api, saved, endpoints } from './api.js';
+import { Sheet, Player, CompactScore, Brand, Profile } from './Product.jsx';
 import './style.css';
+import './product.css';
 
 const flags = import.meta.glob(
   '../node_modules/flag-icons/flags/4x3/{in,au,gb-eng,nz,pk,za,lk}.svg',
@@ -37,50 +37,6 @@ const countries = {
   'South Africa': 'za',
   'Sri Lanka': 'lk',
 };
-const endpoints = '/api/matches/demo';
-const saved = () => {
-  const f = JSON.parse(localStorage.getItem('fan') || 'null');
-  if (f?.expires > Date.now()) return f;
-  return null;
-};
-const errors = {
-  401: 'Please sign in again.',
-  403: 'Only fans can predict.',
-  409: 'This over has locked or you already predicted.',
-  422: 'That message was blocked. Keep it respectful.',
-  429: 'Five messages in ten seconds. Try again shortly.',
-  503: 'Moderation unavailable. Try again soon.',
-};
-async function api(path = '', body, signal) {
-  const token = saved()?.token;
-  const r = await fetch(
-    path.startsWith('/api/') ? path : endpoints + path,
-    body
-      ? {
-          method: 'POST',
-          signal,
-          headers: {
-            'Content-Type': 'application/json',
-            ...(token ? { Authorization: 'Bearer ' + token } : {}),
-          },
-          body: JSON.stringify(body),
-        }
-      : {},
-  );
-  if (!r.ok) {
-    const code = (await r.json().catch(() => null))?.error?.code;
-    throw Error(
-      {
-        EMAIL_EXISTS: 'This email is registered. Sign in instead.',
-        INVALID_CREDENTIALS: 'Check your email and password.',
-        INVALID_INPUT: 'Check the fields and try again.',
-      }[code] ||
-        errors[r.status] ||
-        'Could not load data. Please retry.',
-    );
-  }
-  return r.json();
-}
 function Flag({ team }) {
   const src = flags['../node_modules/flag-icons/flags/4x3/' + countries[team] + '.svg'];
   return src ? <img className="flag" alt="" src={src} /> : <span className="wi">WI</span>;
@@ -89,319 +45,19 @@ const mark = (b) => (b.isWicket ? 'W' : b.extraType || b.runs);
 function Chip({ b }) {
   return <span className={'chip c' + mark(b)}>{mark(b)}</span>;
 }
-function Login({ close, done }) {
-  const [signup, toggle] = useState(false),
-    [error, fail] = useState(''),
-    [busy, wait] = useState(false);
-  const dialog = useRef();
-  useEffect(() => {
-    dialog.current.showModal();
-  }, []);
-  async function submit(e) {
-    e.preventDefault();
-    wait(true);
-    try {
-      const f = await api(
-        '/api/auth/' + (signup ? 'signup' : 'login'),
-        Object.fromEntries(new FormData(e.target)),
-      );
-      f.expires = Date.now() + 3595000;
-      localStorage.setItem('fan', JSON.stringify(f));
-      done(f);
-      close();
-    } catch (e) {
-      fail(e.message);
-    } finally {
-      wait(false);
-    }
-  }
-  return (
-    <dialog ref={dialog} onCancel={close}>
-      <button className="close" aria-label="Close" onClick={close}>
-        <X />
-      </button>
-      <h2>{signup ? 'Join Krikbuzz' : 'Sign in'}</h2>
-      <form onSubmit={submit}>
-        {signup && (
-          <label>
-            Display name
-            <input name="name" maxLength="80" required />
-          </label>
-        )}
-        <label>
-          Email
-          <input name="email" type="email" required />
-        </label>
-        <label>
-          Password
-          <input name="password" type="password" minLength="8" required />
-        </label>
-        <p role="alert">{error}</p>
-        <button className="primary" disabled={busy}>
-          {busy ? 'Please wait…' : signup ? 'Create account' : 'Sign in'}
-        </button>
-      </form>
-      <button
-        className="link"
-        onClick={() => {
-          toggle(!signup);
-          fail('');
-        }}
-      >
-        {signup ? 'Already registered? Sign in' : 'New fan? Create an account'}
-      </button>
-    </dialog>
-  );
-}
-function Prediction({ p, fan, login }) {
-  const key = fan && p ? 'pick' + fan.user.id + p.cycleId + p.innings + '-' + p.over : '';
-  const [pick, choose] = useState(''),
-    [msg, say] = useState(''),
-    [busy, wait] = useState(false);
-  const stored = localStorage.getItem(key);
-  async function lock() {
-    if (!fan) return login();
-    wait(true);
-    try {
-      await api('/predictions', { ...p, bucket: pick });
-      localStorage.setItem(key, pick);
-      say('Prediction saved.');
-    } catch (e) {
-      say(e.message);
-    } finally {
-      wait(false);
-    }
-  }
-  return (
-    <section className="box predict">
-      <h2>
-        <Target />
-        Predict the over <small>+10 pts</small>
-      </h2>
-      {p ? (
-        <>
-          <p>
-            How many runs in <b>over {p.over}</b>?
-          </p>
-          <div className="choices">
-            {['0-5', '6-10', '11+'].map((x) => (
-              <button
-                key={x}
-                disabled={!!stored || busy}
-                aria-pressed={(stored || pick) === x}
-                onClick={() => choose(x)}
-              >
-                {x}
-              </button>
-            ))}
-          </div>
-          <button
-            className="primary"
-            disabled={!!stored || busy || (!pick && !!fan)}
-            onClick={lock}
-          >
-            {stored
-              ? 'Prediction saved'
-              : busy
-                ? 'Saving…'
-                : fan
-                  ? 'Lock prediction'
-                  : 'Sign in to predict'}{' '}
-            <ChevronRight size={17} />
-          </button>
-          {!stored && msg && <p role="status">{msg}</p>}
-        </>
-      ) : (
-        <p>Waiting for the next prediction window.</p>
-      )}
-    </section>
-  );
-}
-function Talk({ chat, fan, login, failed, scope }) {
-  const [ask, mode] = useState(false),
-    [msg, type] = useState(''),
-    [reply, answer] = useState(''),
-    [busy, wait] = useState(false);
-  const log = useRef();
-  const pending = useRef(null);
-  const context = useRef();
-  useEffect(() => {
-    context.current = undefined;
-    if (pending.current || ask) {
-      answer('');
-      wait(false);
-      pending.current = null;
-    }
-    return () => pending.current?.abort();
-  }, [scope]);
-  useEffect(() => {
-    if (log.current) log.current.scrollTop = log.current.scrollHeight;
-  }, [chat?.messages.at(-1)?.id, ask]);
-  async function send(e) {
-    e.preventDefault();
-    if (!ask && !fan) return login();
-    if (!msg.trim()) return;
-    const request = new AbortController();
-    pending.current = ask ? request : null;
-    wait(true);
-    try {
-      const r = await api(
-        ask ? '/ask' : '/chat',
-        ask ? { question: msg, context: context.current } : { text: msg },
-        request.signal,
-      );
-      if (request.signal.aborted) return;
-      if (ask) context.current = r.context;
-      answer(
-        r.answer ? r.answer + (r.evidence?.through ? ' · through #' + r.evidence.through : '') : '',
-      );
-      type('');
-    } catch (e) {
-      if (!request.signal.aborted) answer(e.message);
-    } finally {
-      if (!request.signal.aborted) wait(false);
-    }
-  }
-  const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-  return (
-    <section className="box talk">
-      <div className="tabs">
-        {['Fan chat', 'Ask the match'].map((x, i) => (
-          <button
-            key={x}
-            disabled={busy}
-            aria-pressed={ask === !!i}
-            onClick={() => {
-              mode(!!i);
-              answer('');
-              type('');
-            }}
-          >
-            {i ? <Sparkles /> : <MessageCircle />}
-            {x}
-          </button>
-        ))}
-      </div>
-      {ask ? (
-        <div className="ask">
-          <p>Ask about this innings</p>
-          {['Who is the top scorer?', 'How many sixes?', 'What is the run rate?'].map((x) => (
-            <button key={x} onClick={() => type(x)}>
-              {x} <ArrowUpRight size={14} />
-            </button>
-          ))}
-        </div>
-      ) : (
-        <div className="messages" ref={log} role="log">
-          {chat?.messages.map((c) => (
-            <p key={c.id}>
-              <b>{c.name}</b> {c.text}
-            </p>
-          ))}
-          {!chat?.messages.length && (
-            <center>
-              <MessageCircle />
-              <p>
-                {failed ? 'Chat unavailable' : chat ? 'Start the conversation' : 'Loading chat…'}
-              </p>
-            </center>
-          )}
-        </div>
-      )}
-      <div aria-live="polite">{reply}</div>
-      <form onSubmit={send}>
-        <input
-          aria-label={ask ? 'Question' : 'Chat message'}
-          maxLength={ask ? 250 : 300}
-          value={msg}
-          onChange={(e) => type(e.target.value)}
-          placeholder={ask ? 'Ask a question…' : 'Say something…'}
-        />
-        {ask && Speech && (
-          <button
-            type="button"
-            aria-label="Dictate question"
-            onClick={() => {
-              const s = new Speech();
-              s.onresult = (e) => type(e.results[0][0].transcript);
-              s.onerror = () => answer('Voice input unavailable');
-              try {
-                s.start();
-              } catch {
-                answer('Voice input unavailable');
-              }
-            }}
-          >
-            <Mic />
-          </button>
-        )}
-        <button aria-label="Send" disabled={busy}>
-          {busy ? '…' : <Send />}
-        </button>
-      </form>
-    </section>
-  );
-}
-function Card({ card, teams }) {
-  if (!card?.innings.length) return <p>Awaiting scorecard…</p>;
-  return [...card.innings].reverse().map((i) => (
-    <div key={i.innings} className="card">
-      <h3>
-        {teams?.find((t) => t.id === i.team)?.name || 'Innings ' + i.innings} · {i.score.runs}/
-        {i.score.wickets} ({i.score.overs})
-      </h3>
-      <table>
-        <thead>
-          <tr>
-            {['Batting', 'R', 'B', '4s', '6s', 'SR'].map((c) => (
-              <th key={c}>{c}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {i.batting.map((b) => (
-            <tr key={b.id}>
-              <td>
-                {b.name}
-                {!b.dismissed && b.balls > 0 ? ' *' : ''}
-              </td>
-              <td>{b.runs}</td>
-              <td>{b.balls}</td>
-              <td>{b.fours}</td>
-              <td>{b.sixes}</td>
-              <td>{b.strike_rate ?? '–'}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p>Extras {i.extras}</p>
-      <table>
-        <thead>
-          <tr>
-            {['Bowling', 'O', 'M', 'R', 'W', 'Econ'].map((c) => (
-              <th key={c}>{c}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {i.bowling.map((b) => (
-            <tr key={b.player_id}>
-              <td>{b.name}</td>
-              <td>
-                {Math.floor(b.balls / 6)}.{b.balls % 6}
-              </td>
-              <td>{b.maidens}</td>
-              <td>{b.runs}</td>
-              <td>{b.wickets}</td>
-              <td>{b.economy ?? '–'}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  ));
-}
 function App() {
+  const [dark, theme] = useState(
+    () =>
+      localStorage.theme === 'dark' ||
+      (!localStorage.theme && matchMedia('(prefers-color-scheme:dark)').matches),
+  );
+  const [expanded, expand] = useState(false);
+  const [panel, open] = useState(null),
+    [jump, ask] = useState(0);
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    localStorage.theme = dark ? 'dark' : 'light';
+  }, [dark]);
   const {
     m,
     status,
@@ -481,20 +137,21 @@ function App() {
       <header>
         <div className="wrap bar">
           <button className="brand" onClick={() => nav('Match')}>
-            <img src="/ball.svg" alt="" />
-            Krikbuzz
+            <Brand /> Krikbuzz
           </button>
           <nav>
             {[
               ['Match', Radio],
               ['Leaderboard', Trophy],
               ['History', History],
+              ['Profile', UserRound],
             ].map(([name, I]) => (
               <button
                 key={name}
                 aria-pressed={name === page}
                 onClick={() => {
                   nav(name);
+                  window.scrollTo(0, 0);
                   view(null);
                 }}
               >
@@ -502,8 +159,26 @@ function App() {
                 {name}
               </button>
             ))}
+            <button
+              className="nav-ask"
+              onClick={() => {
+                nav('Match');
+                ask(Date.now());
+              }}
+            >
+              <Sparkles />
+              Ask AI
+            </button>
           </nav>
           <button
+            className="icon"
+            aria-label={dark ? 'Use light theme' : 'Use dark theme'}
+            onClick={() => theme(!dark)}
+          >
+            {dark ? <Sun /> : <Moon />}
+          </button>
+          <button
+            className="icon"
             aria-label="Wicket alerts"
             title="Wicket alerts"
             aria-pressed={alert}
@@ -513,13 +188,10 @@ function App() {
           </button>
           <button
             className="login"
-            title={fan ? 'Sign out' : 'Sign in'}
+            title={fan ? 'Profile' : 'Sign in'}
             onClick={() => {
               if (!fan) return show(true);
-              if (confirm('Sign out?')) {
-                localStorage.removeItem('fan');
-                setFan(null);
-              }
+              nav('Profile');
             }}
           >
             <UserRound />
@@ -527,6 +199,7 @@ function App() {
           </button>
         </div>
       </header>
+      {m && <CompactScore match={m} status={status} team={team.name} page={page} />}
       <main className="wrap">
         {!m ? (
           <section className="box">
@@ -540,10 +213,20 @@ function App() {
                 ● {status}
               </span>
             </div>
-            {page === 'Match' ? (
+            {page === 'Profile' ? (
+              <Profile
+                fan={fan}
+                login={() => show(true)}
+                logout={() => {
+                  localStorage.removeItem('fan');
+                  setFan(null);
+                }}
+                board={board}
+              />
+            ) : page === 'Match' ? (
               <div className="layout">
                 <div className="left">
-                  <section className="hero">
+                  <section id="scoreboard" className="hero">
                     <div className="eyebrow">
                       T20 <i /> {m.innings === 1 ? '1st' : '2nd'} innings
                     </div>
@@ -595,7 +278,12 @@ function App() {
                       return (
                         <div key={p.id}>
                           <small>{['On strike', 'Non-striker', 'Bowling'][i]}</small>
-                          <b>{p.name}</b>
+                          <button
+                            className="player-name"
+                            onClick={() => open({ p, stat, bowling: i === 2 })}
+                          >
+                            {p.name}
+                          </button>
                           {i === 2
                             ? (stat?.wickets || 0) + ' / ' + (stat?.runs || 0)
                             : (stat?.runs || 0) + ' (' + (stat?.balls || 0) + ')'}
@@ -603,7 +291,7 @@ function App() {
                       );
                     })}
                   </section>
-                  <section className="box feed">
+                  <section className={'box feed' + (expanded ? ' expanded' : '')}>
                     <div className="tabs">
                       {['Live feed', 'Scorecard', 'Analysis', 'Highlights'].map((x) => (
                         <button key={x} aria-pressed={tab === x} onClick={() => select(x)}>
@@ -617,7 +305,10 @@ function App() {
                         {[...recent].reverse().map((b) => {
                           const line = u?.lines?.find((l) => +l.seq === b.seq);
                           return (
-                            <article key={b.seq}>
+                            <article
+                              key={b.seq}
+                              className={b.isWicket ? 'wicket' : b.runs >= 4 ? 'boundary' : ''}
+                            >
                               <time>
                                 {Math.floor(b.legalBefore / 6)}.{(b.legalBefore % 6) + 1}
                               </time>
@@ -645,6 +336,13 @@ function App() {
                             </article>
                           );
                         })}
+                        {recent.length > 4 && (
+                          <button className="more" onClick={() => expand(!expanded)}>
+                            {expanded
+                              ? 'Show fewer deliveries'
+                              : 'Show all ' + recent.length + ' deliveries'}
+                          </button>
+                        )}
                       </>
                     ) : tab === 'Analysis' ? (
                       <Analytics key={m.cycleId} card={card} live={m} probability={probability} />
@@ -672,12 +370,14 @@ function App() {
                 </div>
                 <aside>
                   <Prediction
+                    match={m}
                     key={JSON.stringify(u?.prediction)}
                     p={u?.prediction}
                     fan={fan}
                     login={() => show(true)}
                   />
                   <Talk
+                    jump={jump}
                     scope={m.cycleId + ':' + m.innings}
                     chat={chat}
                     failed={chatError}
@@ -747,6 +447,23 @@ function App() {
           </>
         )}
       </main>
+      {m && (
+        <button
+          className="ask-dock"
+          onClick={() => {
+            nav('Match');
+            ask(Date.now());
+          }}
+        >
+          <Sparkles />
+          Ask AI
+        </button>
+      )}
+      {panel && (
+        <Sheet close={() => open(null)}>
+          <Player {...panel} />
+        </Sheet>
+      )}
       {modal && <Login close={() => show(false)} done={setFan} />}
     </>
   );
