@@ -1,3 +1,4 @@
+import { ask,askSchema } from './analyst.js';
 import { rankings, approvedChat, updates } from './reads.js';
 import { shared } from '../realtime/cache.js';
 import { Router } from 'express';
@@ -18,78 +19,6 @@ const pick = z.object({
 const bad = (res) => res.status(400).json({ error: { code: 'INVALID_INPUT' } });
 const abuse =
   /\b(f+u+c+k\w*|shit\w*|idiots?|morons?|bitch\w*|asshole\w*|stupid|loser|trash|dumb\w*|kill|die|bastard|slut|chutiya|madarchod|bhenchod|hate you)\b/i;
-const refuse = "I can't answer that from the stored match data.";
-
-async function answer(pool, m, question) {
-  const keys = [
-    'top scorer',
-    'score',
-    'wickets',
-    'target',
-    'run rate',
-    'remaining balls',
-    'most wickets',
-    'sixes',
-  ];
-  // Only whole questions about this innings can select a team aggregate.
-  const q = question
-    .toLowerCase()
-    .replace(/\s+/g, ' ')
-    .replace(/\s*\?$/, '')
-    .replace(/ (?:in |for )?(?:this|the current) innings$/, '')
-    .replace(/^(?:what|who)(?:'s| is| has) (?:the )?/, '');
-  const patterns = [
-    /^(?:(?:current )?(?:top scorer|highest scorer|leading batter|leading run scorer)|(?:scored )?(?:the )?most runs)$/,
-    /^(?:(?:live|current|match|team) )?(?:score|runs)$/,
-    /^(?:how many wickets(?: (?:have )?(?:fallen|been lost))?|wickets (?:lost|fallen))$/,
-    /^(?:target|runs needed|how many runs (?:are )?needed)$/,
-    /^(?:current )?(?:run rate|rr)$/,
-    /^(?:how many )?balls (?:are )?(?:left|remaining)$/,
-    /^(?:(?:taken )?(?:the )?most wickets|top bowler|best bowler)$/,
-    /^(?:how many sixes(?: have been hit)?|total sixes)$/,
-  ];
-  const intent = patterns.findIndex((p) => p.test(q));
-  if (intent < 0) return refuse;
-  const { index } = await choose(
-    pool,
-    'ask',
-    'Choose the stored statistic requested.',
-    keys,
-    intent,
-    question,
-  );
-  const key = patterns[index].test(q) ? index : intent;
-  const {
-    rows: [row],
-  } = await pool.query(
-    `SELECT i.state,
-    (SELECT p.name||' — '||b.runs||' runs' FROM batting_stats b JOIN players p ON p.id=b.player_id
-     WHERE b.innings_id=i.id ORDER BY b.runs DESC,b.balls,p.id LIMIT 1) AS top,
-    (SELECT p.name||' — '||b.wickets||' wickets' FROM bowling_stats b JOIN players p ON p.id=b.player_id
-     WHERE b.innings_id=i.id AND b.wickets>0 ORDER BY b.wickets DESC,b.runs,p.id LIMIT 1) AS bowler,
-    (SELECT coalesce(sum(sixes),0) FROM batting_stats WHERE innings_id=i.id) AS sixes
-    FROM innings i JOIN matches m ON m.current_cycle_id=i.cycle_id WHERE m.id=$1 AND i.completed_at IS NULL`,
-    [m.id],
-  );
-  if (!row) return refuse;
-  const s = row.state;
-  return (
-    'Current innings · ' +
-    ([
-      row.top,
-      s.runs + '/' + s.wickets + ' after ' + s.overs + ' overs',
-      s.wickets + ' wickets lost',
-      s.target
-        ? 'Target ' + s.target + ', ' + (s.target - s.runs) + ' runs needed'
-        : 'No target yet',
-      'Run rate ' + s.runRate.toFixed(2),
-      120 - s.balls + ' balls left',
-      row.bowler,
-      row.sixes + ' sixes',
-    ][key] ?? 'No result yet')
-  );
-}
-
 export function fanRouter({ pool, jwtSecret, redis }) {
   const router = Router();
   const auth = authenticate({ pool, jwtSecret });
@@ -171,9 +100,9 @@ export function fanRouter({ pool, jwtSecret, redis }) {
     res.status(201).json(message);
   });
   router.post('/:id/ask', match, async (req, res) => {
-    const q = z.string().trim().min(1).max(250).safeParse(req.body?.question);
+    const q = askSchema.safeParse(req.body);
     if (!q.success) return bad(res);
-    res.json({ answer: await answer(pool, req.match, q.data) });
+    res.json(await ask(pool,req.match,q.data));
   });
   router.get('/:id/updates', match, async (req, res) => {
     res.json(await updates(pool,req.match.id));

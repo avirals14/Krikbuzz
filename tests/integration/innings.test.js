@@ -99,15 +99,15 @@ test(
         'What is the score?',
         inn.score.runs + '/' + inn.score.wickets + ' after ' + inn.score.overs + ' overs',
       ],
-      ['How many wickets have fallen?', inn.score.wickets + ' wickets lost'],
+      ['How many wickets have fallen?', inn.score.wickets + (inn.score.wickets === 1 ? ' wicket lost' : ' wickets lost')],
       [
         'What is the target?',
         'Target ' + inn.target + ', ' + (inn.target - inn.score.runs) + ' runs needed',
       ],
       ['What is the run rate?', 'Run rate ' + inn.score.runRate.toFixed(2)],
       ['How many balls are left?', m.remainingBalls + ' balls left'],
-      ['Who has taken the most wickets?', best.name + ' — ' + best.wickets + ' wickets'],
-      ['How many sixes?', inn.batting.reduce((n, b) => n + b.sixes, 0) + ' sixes'],
+      ['Who has taken the most wickets?', best.name + ' — ' + best.wickets + (best.wickets === 1 ? ' wicket' : ' wickets')],
+      ['How many sixes?', inn.batting.reduce((n, b) => n + b.sixes, 0) === 1 ? '1 six' : inn.batting.reduce((n, b) => n + b.sixes, 0) + ' sixes'],
     ])
       assert.equal(await ask(question), 'Current innings · ' + expected, question);
     while (ball.cycleId === first.cycleId) ball = await next();

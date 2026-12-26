@@ -224,7 +224,9 @@ function Talk({ chat, fan, login, failed, scope }) {
     [busy, wait] = useState(false);
   const log = useRef();
   const pending = useRef(null);
+  const context = useRef();
   useEffect(() => {
+    context.current = undefined;
     if (pending.current || ask) {
       answer('');
       wait(false);
@@ -245,11 +247,14 @@ function Talk({ chat, fan, login, failed, scope }) {
     try {
       const r = await api(
         ask ? '/ask' : '/chat',
-        ask ? { question: msg } : { text: msg },
+        ask ? { question: msg, context: context.current } : { text: msg },
         request.signal,
       );
       if (request.signal.aborted) return;
-      answer(r.answer || '');
+      if (ask) context.current = r.context;
+      answer(
+        r.answer ? r.answer + (r.evidence?.through ? ' · through #' + r.evidence.through : '') : '',
+      );
       type('');
     } catch (e) {
       if (!request.signal.aborted) answer(e.message);
