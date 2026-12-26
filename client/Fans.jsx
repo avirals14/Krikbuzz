@@ -7,7 +7,7 @@ import {
   Send,
   MessageCircle,
   Mic,
-  Sparkles,
+  MessageCircleQuestion,
   Timer,
 } from 'lucide-react';
 import { api } from './api.js';
@@ -81,6 +81,7 @@ export function Prediction({ p, fan, login, match }) {
     [msg, say] = useState(''),
     [busy, wait] = useState(false);
   const stored = localStorage.getItem(key);
+  const left = 6 - (match.legalBalls % 6);
   async function lock() {
     if (!fan) return login();
     wait(true);
@@ -109,34 +110,36 @@ export function Prediction({ p, fan, login, match }) {
             <Timer />
             {p.over === match.currentOver
               ? 'Locks on the next delivery'
-              : 6 - (match.legalBalls % 6) + ' legal balls until this over ends'}
+              : left + (left === 1 ? ' ball' : ' balls') + ' left to predict'}
           </div>
-          <div className="choices">
-            {['0-5', '6-10', '11+'].map((x) => (
-              <button
-                key={x}
-                disabled={!!stored || busy}
-                aria-pressed={(stored || pick) === x}
-                onClick={() => choose(x)}
-              >
-                {x}
-              </button>
-            ))}
+          <div className="prediction-actions">
+            <div className="choices">
+              {['0-5', '6-10', '11+'].map((x) => (
+                <button
+                  key={x}
+                  disabled={!!stored || busy}
+                  aria-pressed={(stored || pick) === x}
+                  onClick={() => choose(x)}
+                >
+                  {x}
+                </button>
+              ))}
+            </div>
+            <button
+              className="primary"
+              disabled={!!stored || busy || (!pick && !!fan)}
+              onClick={lock}
+            >
+              {stored
+                ? 'Prediction saved'
+                : busy
+                  ? 'Saving…'
+                  : fan
+                    ? 'Lock prediction'
+                    : 'Sign in to predict'}{' '}
+              <ChevronRight size={17} />
+            </button>
           </div>
-          <button
-            className="primary"
-            disabled={!!stored || busy || (!pick && !!fan)}
-            onClick={lock}
-          >
-            {stored
-              ? 'Prediction saved'
-              : busy
-                ? 'Saving…'
-                : fan
-                  ? 'Lock prediction'
-                  : 'Sign in to predict'}{' '}
-            <ChevronRight size={17} />
-          </button>
           {!stored && msg && <p role="status">{msg}</p>}
         </>
       ) : (
@@ -214,7 +217,7 @@ export function Talk({ chat, fan, login, failed, scope, jump }) {
               type('');
             }}
           >
-            {i ? <Sparkles /> : <MessageCircle />}
+            {i ? <MessageCircleQuestion /> : <MessageCircle />}
             {x}
           </button>
         ))}
@@ -232,7 +235,10 @@ export function Talk({ chat, fan, login, failed, scope, jump }) {
         <div className="messages" ref={log} role="log">
           {chat?.messages.map((c) => (
             <p key={c.id}>
-              <b>{c.name}</b> {c.text}
+              <span className="initial" aria-hidden="true">
+                {Array.from(c.name)[0]}
+              </span>
+              <b>{c.name}</b> <span>{c.text}</span>
             </p>
           ))}
           {!chat?.messages.length && (
@@ -260,7 +266,9 @@ export function Talk({ chat, fan, login, failed, scope, jump }) {
             type="button"
             aria-label="Dictate question"
             onClick={() => {
-              const s = new Speech();s.lang='en-IN';s.interimResults=false;
+              const s = new Speech();
+              s.lang = 'en-IN';
+              s.interimResults = false;
               s.onresult = (e) => type(e.results[0][0].transcript);
               s.onerror = () => answer('Voice input unavailable');
               try {

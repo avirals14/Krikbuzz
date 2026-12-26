@@ -1,22 +1,39 @@
 import { Operations } from './Operations.jsx';
 import { Performance } from './Community.jsx';
 import React, { useState, useEffect, useRef } from 'react';
-import { X, LogOut } from 'lucide-react';
+import { X, LogOut, ArrowUpRight } from 'lucide-react';
 export function Brand() {
+  return <img className="crest" src="/ball.svg" alt="" />;
+}
+
+export function Forecast({ match, probability: p, inspect }) {
+  if (!p || p.cycleId !== match.cycleId || p.seq > match.lastSeq) return null;
+  const pct = (x) => (100 * x).toFixed(1) + '%';
   return (
-    <svg viewBox="0 0 44 44" aria-hidden="true" className="crest">
-      <path d="M1 23Q4 3 25 1H43L39 21Q35 41 15 43H0Z" fill="#ff6344" />
-      <path d="M12 11h6l-1 10L29 11h8L23 23l9 10h-8l-8-9-1 9H9z" fill="white" />
-      <path
-        d="M5 36Q25 38 38 17"
-        fill="none"
-        stroke="#fff"
-        strokeDasharray="2 2"
-        strokeWidth="1.5"
-      />
-    </svg>
+    <button className="forecast" onClick={inspect}>
+      <span className="caption">
+        Win estimate{' '}
+        <span>
+          Ball #{p.seq} <ArrowUpRight size={14} />
+        </span>
+      </span>
+      <span className="forecast-labels">
+        <span>
+          {match.teams[0].name} <b>{pct(p.home)}</b>
+        </span>
+        <span>Tie {pct(p.tie)}</span>
+        <span>
+          {match.teams[1].name} <b>{pct(p.away)}</b>
+        </span>
+      </span>
+      <span className="forecast-line" aria-hidden="true">
+        <i style={{ width: pct(p.home) }} />
+        <i style={{ width: pct(p.away) }} />
+      </span>
+    </button>
   );
 }
+
 export function Sheet({ close, children }) {
   const d = useRef();
   useEffect(() => {

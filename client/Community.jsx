@@ -133,7 +133,7 @@ export function Rankings({ board, failed }) {
       </div>
       {list?.map((p, i) => (
         <article key={p.id}>
-          #{i + 1} <b>{p.name}</b>{' '}
+          <span className="place">#{i + 1}</span> <b>{p.name}</b>{' '}
           {movement[p.id] ? (movement[p.id] > 0 ? '↑' : '↓') + Math.abs(movement[p.id]) : ''}{' '}
           <strong>{p.points} pts</strong>
         </article>
@@ -157,13 +157,13 @@ export function ResultCard({ past }) {
     c.width = 900;
     c.height = 480;
     const g = c.getContext('2d');
-    g.fillStyle = '#082737';
+    g.fillStyle = '#073b32';
     g.fillRect(0, 0, c.width, c.height);
-    g.fillStyle = '#76e0c3';
+    g.fillStyle = '#ffdc66';
     g.font = 'bold 32px system-ui';
     g.fillText('Krikbuzz   /   T20 FINAL', 52, 75);
     g.fillStyle = '#fff';
-    g.font = 'bold 46px system-ui';
+    g.font = 'bold 46px Georgia';
     const names = [past.h.home, past.h.away];
     past.data.innings.forEach((i, n) =>
       g.fillText(
@@ -173,7 +173,7 @@ export function ResultCard({ past }) {
       ),
     );
     const r = past.data.result;
-    g.fillStyle = '#76e0c3';
+    g.fillStyle = '#ffdc66';
     g.font = 'bold 34px system-ui';
     g.fillText(
       r.tie

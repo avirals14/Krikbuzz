@@ -209,3 +209,5 @@ See the [architecture diagrams](ARCHITECTURE.md), [simulator guide](docs/SIMULAT
 - 26 December 2026 — Codex stabilized commentary, recaps, question scope and prediction startup, added Chrome and database regressions, and prepared local container deployment checks.
 
 - 27 December 2026 — Codex implemented and tested the advanced branch. The [verification log](docs/ADVANCED-ROADMAP.md) tracks changes, local measurements and limitations.
+
+- 27 December 2026 — Codex redesigned the React client around an illustrated pavilion scoreboard, match-day navigation, win estimates and scorebook tables. The preview used simulated data in headless Chromium. No API or setup changes.

@@ -13,12 +13,12 @@ import {
   ChevronRight,
   Sun,
   Moon,
-  Sparkles,
+  MessageCircleQuestion,
 } from 'lucide-react';
 import { Login, Talk, Prediction } from './Fans.jsx';
 import { Card } from './Card.jsx';
 import { api, saved, endpoints } from './api.js';
-import { Sheet, Player, CompactScore, Brand, Profile } from './Product.jsx';
+import { Sheet, Player, CompactScore, Forecast, Brand, Profile } from './Product.jsx';
 import './style.css';
 import './product.css';
 
@@ -97,8 +97,11 @@ function App() {
     [tab, select] = useState('Live feed'),
     [past, view] = useState(null),
     [alert, setAlert] = useState(localStorage.alerts === 'on');
-  const team = m?.teams.find((t) => t.id === m.battingTeam),
-    other = m?.teams.find((t) => t !== team);
+  useEffect(() => {
+    if (page === 'History' && (past?.data || past?.error))
+      document.getElementById('archive-detail')?.focus();
+  }, [past, page]);
+  const team = m?.teams.find((t) => t.id === m.battingTeam);
   useEffect(() => {
     if (!fan) return;
     const timer = setTimeout(() => setFan(null), Math.max(0, fan.expires - Date.now()));
@@ -187,7 +190,7 @@ function App() {
                 ask(Date.now());
               }}
             >
-              <Sparkles />
+              <MessageCircleQuestion />
               Ask AI
             </button>
           </nav>
@@ -221,7 +224,7 @@ function App() {
         </div>
       </header>
       {m && <CompactScore match={m} status={status} team={team.name} page={page} />}
-      <main className="wrap">
+      <main className="wrap" data-page={page}>
         {!m ? (
           <section className="box">
             {mError ? 'Match unavailable. Reconnecting…' : 'Loading the match…'}
@@ -229,7 +232,15 @@ function App() {
         ) : (
           <>
             <div className="heading">
-              <h1>{page === 'Match' ? 'Match centre' : page}</h1>
+              <h1>
+                {page === 'Match' ? (
+                  <>
+                    {m.teams[0].name} <em>v</em> {m.teams[1].name}
+                  </>
+                ) : (
+                  page
+                )}
+              </h1>
               <span className={status === 'Live' ? 'live' : 'offline'} role="status">
                 ● {status}
               </span>
@@ -284,15 +295,10 @@ function App() {
               <div className="layout">
                 <div className="left">
                   <section id="scoreboard" className="hero">
-                    <div className="eyebrow">
-                      T20 <i /> {m.innings === 1 ? '1st' : '2nd'} innings
-                    </div>
+                    <div className="eyebrow">T20 · {m.innings === 1 ? '1st' : '2nd'} innings</div>
                     <div className="teams">
                       <Flag team={team.name} />
                       {team.name}
-                      <em>vs</em>
-                      <Flag team={other.name} />
-                      {other.name}
                     </div>
                     <div className="score" aria-live="polite">
                       {m.score.runs}
@@ -301,19 +307,25 @@ function App() {
                         {m.score.overs} <b>OV</b>
                       </small>
                     </div>
-                    <p>
+                    <p className="rates">
                       CRR <strong>{m.score.runRate.toFixed(2)}</strong>{' '}
                       {m.target ? (
                         <>
-                          &nbsp; Need {m.remainingRuns} off {m.remainingBalls} · RRR{' '}
-                          {m.requiredRunRate}
+                          · Need{' '}
+                          <strong>
+                            {m.remainingRuns} off {m.remainingBalls}
+                          </strong>{' '}
+                          · RRR {m.requiredRunRate}
                         </>
                       ) : (
-                        <> · {team.name} batting</>
+                        <>
+                          {' '}
+                          · {120 - m.legalBalls} {m.legalBalls === 119 ? 'ball' : 'balls'} left
+                        </>
                       )}
                     </p>
                     <div className="strip">
-                      This over{' '}
+                      <span className="caption">This over</span>
                       {recent
                         .filter((b) => b.over === m.currentOver)
                         .map((b) => (
@@ -341,14 +353,24 @@ function App() {
                           >
                             {p.name}
                           </button>
-                          {i === 2
-                            ? (stat?.wickets || 0) + ' / ' + (stat?.runs || 0)
-                            : (stat?.runs || 0) + ' (' + (stat?.balls || 0) + ')'}
+                          <strong>
+                            {i === 2
+                              ? (stat?.wickets || 0) + ' / ' + (stat?.runs || 0)
+                              : (stat?.runs || 0) + ' (' + (stat?.balls || 0) + ')'}
+                          </strong>
                         </div>
                       );
                     })}
                   </section>
-                  <section className={'box feed' + (expanded ? ' expanded' : '')}>
+                  <Forecast
+                    match={m}
+                    probability={probability}
+                    inspect={() => {
+                      select('Analysis');
+                      document.getElementById('match-tabs')?.scrollIntoView({ block: 'start' });
+                    }}
+                  />
+                  <section id="match-tabs" className={'box feed' + (expanded ? ' expanded' : '')}>
                     <div className="tabs">
                       {['Live feed', 'Scorecard', 'Analysis', 'Highlights'].map((x) => (
                         <button key={x} aria-pressed={tab === x} onClick={() => select(x)}>
@@ -358,7 +380,7 @@ function App() {
                     </div>
                     {tab === 'Live feed' ? (
                       <>
-                        <label>
+                        <label className="commentary-mode">
                           Commentary{' '}
                           <select
                             value={mode}
@@ -469,7 +491,7 @@ function App() {
                 </aside>
               </div>
             ) : (
-              <section className="box">
+              <section className="box directory">
                 {page === 'Leaderboard' ? (
                   <>
                     <h2>
@@ -482,7 +504,11 @@ function App() {
                   <>
                     {history?.history.map((h) => (
                       <button className="row" key={h.cycleId} onClick={() => selectPast(h)}>
-                        {h.home} vs {h.away} · {new Date(h.completedAt).toLocaleString()}{' '}
+                        <span>
+                          <Flag team={h.home} />
+                          {h.home} <em>v</em> {h.away}
+                        </span>
+                        <time>{new Date(h.completedAt).toLocaleString()}</time>
                         <ChevronRight />
                       </button>
                     ))}
@@ -495,20 +521,22 @@ function App() {
                             : 'Loading history…'}
                       </p>
                     )}
-                    {past?.loading && <p role="status">Loading scorecard…</p>}
-                    {past?.error && (
-                      <p role="alert">Scorecard unavailable. Select a match to retry.</p>
-                    )}
-                    {past?.data && (
-                      <Archive
-                        key={past.data.cycleId}
-                        past={past}
-                        back={() => {
-                          nav('Match');
-                          window.scrollTo(0, 0);
-                        }}
-                      />
-                    )}
+                    <div id="archive-detail" tabIndex={-1}>
+                      {past?.loading && <p role="status">Loading scorecard…</p>}
+                      {past?.error && (
+                        <p role="alert">Scorecard unavailable. Select a match to retry.</p>
+                      )}
+                      {past?.data && (
+                        <Archive
+                          key={past.data.cycleId}
+                          past={past}
+                          back={() => {
+                            nav('Match');
+                            window.scrollTo(0, 0);
+                          }}
+                        />
+                      )}
+                    </div>
                   </>
                 )}
               </section>
@@ -516,23 +544,6 @@ function App() {
           </>
         )}
       </main>
-      {m && (
-        <button
-          className="ask-dock"
-          onClick={() => {
-            const replay = document.querySelector('.timeline input[aria-label="Replay question"]');
-            if (replay) {
-              replay.focus();
-              return;
-            }
-            nav('Match');
-            ask(Date.now());
-          }}
-        >
-          <Sparkles />
-          Ask AI
-        </button>
-      )}
       {panel && (
         <Sheet close={() => open(null)}>
           <Player {...panel} />

@@ -43,7 +43,7 @@ export function Scenario({ scope = {}, pause = () => {} }) {
     set('');
     try {
       const r = await api('/ask', { question, ...scope });
-      set(r.answer);
+      set(r.answer + (r.evidence?.through ? ' · through #' + r.evidence.through : ''));
     } catch (e) {
       set(e.message);
     } finally {
