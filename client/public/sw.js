@@ -1,4 +1,4 @@
-const cacheName = 'krikbuzz-live-2';
+const cacheName = 'krikbuzz-live-3';
 self.addEventListener('push', (e) => {
   const data = e.data.json();
   e.waitUntil(
@@ -33,6 +33,7 @@ self.addEventListener('activate', (e) =>
   e.waitUntil(
     (async () => {
       await caches.delete('krikbuzz-live-1');
+      await caches.delete('krikbuzz-live-2');
       await self.clients.claim();
     })(),
   ),
@@ -59,4 +60,18 @@ self.addEventListener('fetch', (e) => {
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   e.waitUntil(clients.openWindow('/'));
+});
+
+let pending = Promise.resolve();
+self.addEventListener('message',event=>{
+  const {type,m,card}=event.data??{};
+  if(type!=='score'||m?.matchId!=='demo'||card?.cycleId!==m.cycleId)return;
+  pending=pending.catch(()=>{}).then(async()=>{
+    const cache=await caches.open(cacheName);
+    const prior=await cache.match('/api/matches/demo');
+    if(prior && (await prior.json()).lastSeq>m.lastSeq)return;
+    await cache.put('/api/matches/demo/scorecard',Response.json(card));
+    await cache.put('/api/matches/demo',Response.json(m));
+  });
+  event.waitUntil(pending);
 });

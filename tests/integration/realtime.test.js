@@ -189,3 +189,25 @@ test('database acknowledgement failure replays the same ID and invalid heads sta
   assert.equal(await publishBatch(db,redis),0);
   assert.ok((await db.query('SELECT * FROM outbox_events WHERE published_at IS NULL AND attempts=1')).rowCount);
 });
+
+test('rich sockets share views after replay and survive subscriber disconnect',redisOptions,async t=>{
+  const db=await setup(t);
+  const subscriber=connection(process.env.TEST_REDIS_URL);
+  await once(subscriber,'ready');
+  const a=await start(t,db,{subscriber,prefix:randomUUID()+':',batch:2,reconcile:60});
+  for(let n=0;n<5;n++)await deliver(db,'demo',{random:()=>0});
+  const plain=await a.connect();
+  const rich=await a.connect(0,'demo&rich=1');
+  await until(()=>rich.balls.some(b=>b.type==='leaderboard'));
+  assert.deepEqual(rich.balls.slice(0,5).map(b=>b.seq),[1,2,3,4,5]);
+  const state=rich.balls.find(b=>b.type==='state');
+  assert.equal(state.data.m.lastSeq,5);
+  assert.equal(state.data.card.innings[0].score.overs,'0.5');
+  for(const type of ['analytics','commentary','chat'])assert.ok(rich.balls.some(b=>b.type===type));
+  subscriber.disconnect();
+  await deliver(db,'demo',{random:()=>0});
+  await until(()=>plain.balls.length>=6 && rich.balls.some(b=>b.type==='leaderboard'&&b.seq===6));
+  assert.deepEqual(plain.balls.map(b=>b.type),Array(6).fill('ball'));
+  assert.equal(rich.balls.filter(b=>b.type==='ball').length,6);
+  assert.equal(rich.balls.findLast(b=>b.type==='state').data.card.innings[0].score.overs,'1.0');
+});

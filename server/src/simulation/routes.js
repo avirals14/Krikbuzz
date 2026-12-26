@@ -1,3 +1,4 @@
+import { shared } from '../realtime/cache.js';
 import { Router } from 'express';
 import { once } from 'node:events';
 import { authenticate, requireAdmin } from '../auth/tokens.js';
@@ -11,7 +12,7 @@ import { selectBalls, serialize, summary } from './ball.js';
 const missing = res => res.status(404).json({error:{code:'MATCH_NOT_FOUND'}});
 const invalid = res => res.status(400).json({error:{code:'INVALID_PARAMETER'}});
 const player = p => ({id:p.id,name:p.name});
-const lookup = `SELECT m.*,c.status,h.name AS home,a.name AS away,h.id AS home_id,a.id AS away_id
+export const lookup = `SELECT m.*,c.status,h.name AS home,a.name AS away,h.id AS home_id,a.id AS away_id
   FROM matches m JOIN match_cycles c ON c.id=m.current_cycle_id
   JOIN teams h ON h.id=c.home_team_id JOIN teams a ON a.id=c.away_team_id`;
 function match(m) {
@@ -19,7 +20,7 @@ function match(m) {
     teams:[{id:m.home_id,name:m.home},{id:m.away_id,name:m.away}],lastSeq:toSequence(m.last_seq)};
 }
 
-async function snapshot(db,m) {
+export async function snapshot(db,m) {
   const {rows:[inning]} = await db.query(
     'SELECT number,state FROM innings WHERE cycle_id=$1 AND completed_at IS NULL',[m.current_cycle_id]);
   let s = inning?.state;
@@ -39,7 +40,7 @@ async function snapshot(db,m) {
     recent:rows.reverse().map(serialize) };
 }
 
-async function scorecard(db,m,cycle) {
+export async function scorecard(db,m,cycle) {
   const {rows:[fixture]} = await db.query('SELECT * FROM match_cycles WHERE match_id=$1 AND id=$2',[m.id,cycle]);
   if (!fixture) return null;
   const {rows} = await db.query('SELECT * FROM innings WHERE cycle_id=$1 ORDER BY number',[cycle]);
@@ -62,6 +63,10 @@ async function scorecard(db,m,cycle) {
       extras:s.extras,target:s.target,completed:s.done,batting,bowling});
   }
   return {matchId:m.slug,cycleId:cycle,status:fixture.status,result:fixture.result,innings};
+}
+
+export function cachedCard(pool,db,m) {
+  return shared(pool,'card:'+m.id,m.last_seq,()=>scorecard(db,m,m.current_cycle_id));
 }
 
 export function matchesRouter(options) {
@@ -119,7 +124,7 @@ export function matchesRouter(options) {
   router.get('/:id/scorecard',consistent((db,m,q) => {
     const id = q.cycleId ?? m.current_cycle_id;
     if (typeof id !== 'string' || !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) return false;
-    return scorecard(db,m,id);
+    return id===m.current_cycle_id ? cachedCard(pool,db,m) : scorecard(db,m,id);
   }));
   router.get('/:id/history',consistent(async (db,m,q) => {
     let limit,offset;

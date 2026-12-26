@@ -1,3 +1,4 @@
+import { views } from './views.js';
 import { WebSocketServer, WebSocket } from 'ws';
 import { setTimeout as pause } from 'node:timers/promises';
 import { selectBalls, serialize } from '../simulation/ball.js';
@@ -63,7 +64,9 @@ export function attachHub(server, pool, {
           metrics.sent++;
         }
       }
+      const initial = c.replaying;
       c.replaying = false;
+      if(c.rich) {room.high=Math.max(room.high,c.last);room.refresh(initial ? 'all' : 'state');}
     } catch {
       metrics.errors++;
       c.ws.close(1013,'Recovery unavailable, reconnect');
@@ -101,6 +104,7 @@ export function attachHub(server, pool, {
     if (channel.endsWith(':fans')) {
       const slug=channel.slice((prefix+'match:').length,-5);
       if (!['chat','updates'].includes(message)) return;
+      rooms.get(slug)?.refresh(message);
       for(const c of rooms.get(slug)?.clients ?? []) {
         if(c.fans && c.ws.readyState===WebSocket.OPEN && c.ws.bufferedAmount<bytes)
           c.ws.send(JSON.stringify({type:message,matchId:slug}));
@@ -131,14 +135,18 @@ export function attachHub(server, pool, {
       if (since > toSequence(m.last_seq)) return reject(socket,409);
       if (stopped || socket.destroyed) return socket.destroy();
       wss.handleUpgrade(req,socket,head,ws=>{
-        if (!rooms.has(slug)) rooms.set(slug,{id:m.id,clients:new Set(),pages:new Map()});
+        if (!rooms.has(slug)) rooms.set(slug,{id:m.id,clients:new Set(),pages:new Map(),richCount:0,high:0});
         const room = rooms.get(slug);
         const c = {ws,last:since,target:since,alive:true,ready:false,replaying:true,busy:false};
-        c.fans=q.get('fans')==='1';
+        c.rich=q.get('rich')==='1';
+        c.fans=!c.rich && q.get('fans')==='1';
+        room.refresh ??= views(pool,room,slow,bytes,metrics);
+        if(c.rich)room.richCount++;
         room.clients.add(c);
         ws.on('error',()=>ws.terminate());
         ws.on('pong',()=>{ c.alive = true; });
         ws.once('close',()=>{
+          if(c.rich)room.richCount--;
           room.clients.delete(c);
           if (!room.clients.size) rooms.delete(slug);
         });
@@ -161,6 +169,7 @@ export function attachHub(server, pool, {
     }
   },heartbeat);
   const sync = setInterval(check,reconcile);
+  const repair=setInterval(()=>{for(const room of rooms.values()) room.refresh('repair');},5000);
   if (subscriber) {
     subscriber.on('pmessage',notification);
     const subscribe = () => subscriber.psubscribe(prefix+'match:*:balls',prefix+'match:*:fans').catch(()=>{metrics.errors++;});
@@ -172,6 +181,7 @@ export function attachHub(server, pool, {
     stopped=true;
     clearInterval(beat);
     clearInterval(sync);
+    clearInterval(repair);
     server.off('upgrade',upgrade);
     subscriber?.disconnect();
     for (const ws of wss.clients) ws.terminate();

@@ -1,3 +1,4 @@
+import { useMatch } from './useMatch.js';
 import React, { useState, useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
@@ -86,100 +87,6 @@ function Flag({ team }) {
 const mark = (b) => (b.isWicket ? 'W' : b.extraType || b.runs);
 function Chip({ b }) {
   return <span className={'chip c' + mark(b)}>{mark(b)}</span>;
-}
-function useMatch() {
-  const [data, set] = useState({}),
-    [status, state] = useState('Connecting');
-  useEffect(() => {
-    let disposed = false,
-      ws,
-      timer,
-      last,
-      delay = 500;
-    const requests = {};
-    async function refresh(key, path) {
-      const version = (requests[key] = (requests[key] || 0) + 1);
-      try {
-        const value = await api(path);
-        if (disposed || version !== requests[key]) return;
-        if (key === 'm') {
-          if (value.lastSeq < last) return;
-          if (last == null) last = value.lastSeq;
-        }
-        set((d) => ({ ...d, [key]: value, [key + 'Error']: false }));
-      } catch {
-        if (!disposed && version === requests[key]) set((d) => ({ ...d, [key + 'Error']: true }));
-      }
-    }
-    function sync() {
-      refresh('m', '');
-      refresh('card', '/scorecard');
-      refresh('u', '/updates');
-      refresh('board', '/leaderboard');
-      refresh('history', '/history?limit=10');
-    }
-    function retry() {
-      if (disposed) return;
-      state(navigator.onLine ? 'Reconnecting' : 'Offline');
-      timer = setTimeout(connect, delay);
-      delay = Math.min(6000, delay * 2);
-    }
-    async function connect() {
-      await refresh('m', '');
-      if (disposed) return;
-      if (last == null || !navigator.onLine) return retry();
-      ws = new WebSocket(
-        (location.protocol === 'https:' ? 'wss' : 'ws') +
-          '://' +
-          location.host +
-          '/ws?matchId=demo&fans=1&since=' +
-          last,
-      );
-      ws.onopen = () => {
-        delay = 500;
-        state('Live');
-        sync();
-        refresh('chat', '/chat');
-      };
-      ws.onclose = retry;
-      ws.onmessage = ({ data }) => {
-        const b = JSON.parse(data);
-        if (b.type === 'chat') return refresh('chat', '/chat');
-        if (b.type === 'updates') return refresh('u', '/updates');
-        if (b.seq <= last) return;
-        if (b.seq !== last + 1) return ws.close();
-        last = b.seq;
-        set((d) =>
-          d.m.lastSeq >= b.seq || d.m.cycleId !== b.cycleId || d.m.innings !== b.innings
-            ? d
-            : {
-                ...d,
-                m: {
-                  ...d.m,
-                  score: b.score,
-                  lastSeq: b.seq,
-                  recent: [...d.m.recent.slice(-11), b],
-                },
-              },
-        );
-        sync();
-      };
-    }
-    refresh('card', '/scorecard');
-    connect();
-    const poll = setInterval(() => {
-      refresh('chat', '/chat');
-      refresh('u', '/updates');
-      if (ws?.readyState !== 1) sync();
-    }, 6000);
-    return () => {
-      disposed = true;
-      clearTimeout(timer);
-      clearInterval(poll);
-      ws?.close();
-    };
-  }, []);
-  return { ...data, status };
 }
 function Login({ close, done }) {
   const [signup, toggle] = useState(false),
@@ -503,7 +410,7 @@ function App() {
     boardError,
     historyError,
     uError,
-  } = useMatch();
+  } = useMatch(api);
   const card = latestCard?.cycleId === m?.cycleId ? latestCard : null;
   const recap = u?.recap?.cycleId === m?.cycleId ? u?.recap : null;
   const selected = useRef(null);
