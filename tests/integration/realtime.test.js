@@ -1,3 +1,5 @@
+import { get } from 'node:http';
+import { json } from 'node:stream/consumers';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -75,8 +77,10 @@ test('public upgrades, rejection, replay under concurrent commits and server res
   const c=await a.connect(0);
   await until(()=>c.balls.length===14);
   assert.ok(pages>=7);
-  const rest=await fetch(a.url.replace('ws:','http:')+'/api/matches/demo/balls?since=0');
-  assert.deepEqual(c.balls,(await rest.json()).balls);
+  // The OS may assign a local ephemeral port on fetch's restricted list.
+  const [rest]=await once(get(a.url.replace('ws:','http:')+'/api/matches/demo/balls?since=0'),'response');
+  assert.equal(rest.statusCode,200);
+  assert.deepEqual(c.balls,(await json(rest)).balls);
   await a.close();
   await deliver(db,'demo');
   const b=await start(t,db);
