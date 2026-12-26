@@ -7,6 +7,7 @@ const subscription = z.object({
     .max(2048)
     .url()
     .refine((value) => {
+      if (!URL.canParse(value)) return false;
       const u = new URL(value);
       return (
         u.protocol === 'https:' &&
@@ -18,7 +19,10 @@ const subscription = z.object({
         )
       );
     }),
-  keys: z.object({ p256dh: z.string().max(120), auth: z.string().max(64) }),
+  keys: z.object({
+    p256dh: z.string().regex(/^[A-Za-z0-9_-]{87}=?$/),
+    auth: z.string().regex(/^[A-Za-z0-9_-]{22}(?:==)?$/),
+  }),
 });
 
 export function alerts(router, auth, match, pool) {
@@ -38,9 +42,10 @@ export function alerts(router, auth, match, pool) {
 
 export async function notify(db, b) {
   if (!process.env.VAPID_PRIVATE_KEY || Date.now() - b.created_at.getTime() > 30000) return;
-  const { rows } = await db.query('SELECT endpoint,keys FROM push_subscriptions WHERE match_id=$1', [
-    b.match_id,
-  ]);
+  const { rows } = await db.query(
+    'SELECT endpoint,keys FROM push_subscriptions WHERE match_id=$1',
+    [b.match_id],
+  );
   for (const sub of rows) {
     try {
       await webpush.sendNotification(

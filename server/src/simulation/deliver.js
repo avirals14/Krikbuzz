@@ -41,6 +41,11 @@ export async function deliver(pool, slug, { slot, random = Math.random, ms = int
     const events = [];
     const inning = await restore(db,m,events);
     const s = inning.state;
+    // Start events need the first persisted sequence as their outbox foreign key.
+    if (s.seq === 0 && !events.length) {
+      events.push({type:'match_started',cycleId:inning.cycle_id},
+        {type:'innings_started',cycleId:inning.cycle_id,innings:1,target:null});
+    }
     const { rows: [over] } = await db.query(
       'SELECT * FROM overs WHERE innings_id=$1 AND number=$2 FOR UPDATE',[inning.id,s.over+1]);
     if (!over || over.status !== (over.deliveries ? 'locked' : 'open') || over.runs !== s.overRuns) {

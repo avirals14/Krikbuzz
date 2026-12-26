@@ -1,3 +1,4 @@
+import { prepareOpening } from '../../server/src/simulation/schedule.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -47,8 +48,31 @@ test(
             }
           : {},
       );
+    const sub = {
+      endpoint: 'https://fcm.googleapis.com/fcm/send/test-only',
+      keys: { p256dh: 'A'.repeat(87), auth: 'B'.repeat(22) },
+    };
+    assert.equal(
+      (await api('alerts', { ...sub, endpoint: 'https://example.org/push' })).status,
+      400,
+    );
+    assert.equal((await api('alerts', { ...sub, endpoint: 'invalid' })).status, 400);
+    assert.equal((await api('alerts', { ...sub, keys: { auth: '', p256dh: '' } })).status, 400);
+    assert.equal((await api('alerts', sub)).status, 204);
+    assert.equal((await api('alerts', sub)).status, 204);
+    assert.equal((await db.query('SELECT endpoint FROM push_subscriptions')).rowCount, 1);
     const dot = () => deliver(db, 'demo', { random: () => 0 });
+    await Promise.all([prepareOpening(db), prepareOpening(db)]);
+    const { prediction } = await (await api('updates')).json();
+    assert.equal(prediction.over, 1);
+    assert.equal((await api('predictions', { ...prediction, bucket: '11+' })).status, 201);
     await dot();
+    assert.deepEqual(
+      (await db.query('SELECT type FROM outbox_events ORDER BY position LIMIT 2')).rows.map(
+        (r) => r.type,
+      ),
+      ['match_started', 'innings_started'],
+    );
     const pick = { innings: 1, over: 2, bucket: '0-5' };
     assert.equal((await api('predictions', { ...pick, over: 1 })).status, 409);
     const race = await Promise.all([api('predictions', pick), api('predictions', pick)]);
@@ -59,7 +83,15 @@ test(
     await deliver(db, 'demo', { random: () => 0.99999 });
     assert.equal((await api('predictions', pick)).status, 409);
     for (let i = 0; i < 6; i++) await dot();
-    await settle(db, (await db.query('SELECT over_id FROM predictions LIMIT 1')).rows[0].over_id, 20);
+    await settle(
+      db,
+      (
+        await db.query(
+          'SELECT over_id FROM predictions GROUP BY over_id ORDER BY count(*) DESC LIMIT 1',
+        )
+      ).rows[0].over_id,
+      20,
+    );
     const board = await (await api('leaderboard')).json();
     assert.deepEqual(
       board.leaderboard.map((p) => p.points),
