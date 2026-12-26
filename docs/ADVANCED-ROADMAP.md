@@ -23,3 +23,11 @@ The baseline Node 24 suite passed 31/31 in 13.294 s with Docker PostgreSQL and R
 ## Verification log
 
 Append commit identifiers, files, test commands, observations and next work below. Results here are local unless stated otherwise.
+
+### Phase 1 · 3fd8fcc
+
+Room writer, caches and rich opt-in in server/src/realtime, shared reads in fans and simulation, client/useMatch.js, service worker and benchmarks/browser.js. Added cache rejection, subscriber disconnect and replay coverage. Node suite 33/33, build and Chrome passed. Four browsers went from 656 API requests to zero in a warm minute. SQL fell from 139.54 to 52.13 statements per delivery. See [measurements and limitations](ADVANCED-REALTIME.md). Existing production containers remain on their earlier code.
+
+### Phase 2 · e4dc839
+
+shared/analytics.js, simulation/analytics.js, client/Analytics.jsx, Docker build context, REST and UI wiring. Native responsive SVG with equivalent tables. Node suite 35/35, production frontend build and Chrome passed. Tests cover extras, windows, phases, stored chase totals, historical cutoffs and all seven requested widths. No dedicated analytics throughput benchmark yet. See [metric definitions](ANALYTICS.md). Next implement deterministic remaining-match simulation with asynchronous persistence.

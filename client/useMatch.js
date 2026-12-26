@@ -94,9 +94,13 @@ export function useMatch(api) {
           navigator.serviceWorker?.controller?.postMessage({ type: 'score', ...b.data });
           return;
         }
-        const key = { commentary: 'u', leaderboard: 'board', chat: 'chat', analytics: 'analytics' }[
-          b.type
-        ];
+        const key = {
+          commentary: 'u',
+          leaderboard: 'board',
+          chat: 'chat',
+          analytics: 'analytics',
+          probability: 'probability',
+        }[b.type];
         if (key && b.cycleId === cycle) apply({ [key]: b.data });
       };
     }

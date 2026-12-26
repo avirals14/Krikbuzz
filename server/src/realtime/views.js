@@ -1,3 +1,4 @@
+import { history } from '../odds/store.js';
 import { transaction } from '../db/migrate.js';
 import { snapshot, lookup, cachedCard } from '../simulation/routes.js';
 import { approvedChat, rankings, updates } from '../fans/reads.js';
@@ -39,6 +40,9 @@ export function views(pool, room, slow, limit, metrics) {
         }
       }
       if (topics.has('updates') || topics.has('state')) result.u = await updates(db, m.id);
+      if (topics.has('probability') || topics.has('state')) {
+        result.probability = (await history(db, m.current_cycle_id, m.last_seq, 2)).at(-1);
+      }
       if (topics.has('chat')) result.chat = await approvedChat(db, m.id);
       return { result, seq: Number(m.last_seq), cycleId: m.current_cycle_id, matchId: m.slug };
     });
@@ -72,6 +76,7 @@ export function views(pool, room, slow, limit, metrics) {
         }
         if (result.board) add('leaderboard', result.board);
         if (result.u) add('commentary', result.u);
+        if (result.probability) add('probability', result.probability);
         if (result.chat) add('chat', result.chat);
 
         for (const c of room.clients) {
@@ -101,6 +106,7 @@ export function views(pool, room, slow, limit, metrics) {
       if (!previous || previous.lastSeq !== room.high) topic = 'all';
       else {
         dirty.add('chat');
+        dirty.add('probability');
         topic = 'updates';
       }
     }

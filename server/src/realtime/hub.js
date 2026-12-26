@@ -103,10 +103,10 @@ export function attachHub(server, pool, {
   function notification(pattern,channel,message) {
     if (channel.endsWith(':fans')) {
       const slug=channel.slice((prefix+'match:').length,-5);
-      if (!['chat','updates'].includes(message)) return;
+      if (!['chat','updates','probability'].includes(message)) return;
       rooms.get(slug)?.refresh(message);
       for(const c of rooms.get(slug)?.clients ?? []) {
-        if(c.fans && c.ws.readyState===WebSocket.OPEN && c.ws.bufferedAmount<bytes)
+        if(message!=='probability' && c.fans && c.ws.readyState===WebSocket.OPEN && c.ws.bufferedAmount<bytes)
           c.ws.send(JSON.stringify({type:message,matchId:slug}));
       }
       return;

@@ -22,6 +22,7 @@ services:
       DATABASE_URL: postgresql://krikbuzz:${POSTGRES_PASSWORD:?Use a URL-safe password}@postgres:5432/krikbuzz
       REDIS_URL: redis://redis:6379
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      ODDS_TRIALS: ${ODDS_TRIALS:-1000}
       LOCAL_MODEL: /models/qwen.gguf
       AI_URL: ${AI_URL:-}
       AI_MODEL: ${AI_MODEL:-}

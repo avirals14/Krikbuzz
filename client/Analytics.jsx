@@ -259,12 +259,32 @@ function Innings({ cycleId, innings, live }) {
   return <Analysis a={analyse(source.facts, source)} names={source.names} />;
 }
 
-export function Analytics({ card, live }) {
+export function Analytics({ card, live, probability: p }) {
   const [choice, choose] = useState(null);
   if (!card?.innings.length) return <p>Waiting for the first innings.</p>;
   const innings = choice ?? card.innings.at(-1).innings;
   return (
     <section className="card">
+      {live && p?.cycleId === live.cycleId && p.seq <= live.lastSeq && (
+        <div className="analysis">
+          <h3>Win estimate · #{p.seq}</h3>
+          <p>
+            {live.teams[0].name} {(100 * p.home).toFixed(1)}% · Tie {(100 * p.tie).toFixed(1)}% ·{' '}
+            {live.teams[1].name} {(100 * p.away).toFixed(1)}%
+          </p>
+          <small>
+            {p.trials} simulations · {live.teams[0].name} 95% sampling interval{' '}
+            {p.interval.map((n) => (n * 100).toFixed(1)).join('–')}%. Uncalibrated.
+          </small>
+          {p.delta != null && (
+            <p>
+              {p.turningPoint ? 'Large swing · ' : ''}
+              {live.teams[0].name} {p.delta >= 0 ? '+' : ''}
+              {(100 * p.delta).toFixed(1)} percentage points on #{p.seq}
+            </p>
+          )}
+        </div>
+      )}
       <div className="plot-controls">
         {card.innings.map((i) => (
           <button

@@ -400,6 +400,7 @@ function App() {
   const {
     m,
     status,
+    probability,
     u,
     card: latestCard,
     chat,
@@ -641,7 +642,7 @@ function App() {
                         })}
                       </>
                     ) : tab === 'Analysis' ? (
-                      <Analytics key={m.cycleId} card={card} live={m} />
+                      <Analytics key={m.cycleId} card={card} live={m} probability={probability} />
                     ) : tab === 'Scorecard' ? (
                       cardError ? (
                         <p>Scorecard unavailable.</p>

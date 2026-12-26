@@ -1,3 +1,4 @@
+import { history as estimates } from '../odds/store.js';
 import { analytics } from './analytics.js';
 import { shared } from '../realtime/cache.js';
 import { Router } from 'express';
@@ -122,6 +123,16 @@ export function matchesRouter(options) {
     };
   }
   router.get('/:id',consistent(snapshot));
+  router.get('/:id/probabilities',consistent(async(db,m,q)=>{
+    const id=q.cycleId??m.current_cycle_id;
+    if(typeof id!=='string'||!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id))return false;
+    let high;
+    try {high=toSequence(q.through??m.last_seq)}catch{return false}
+    const {rows:[cycle]}=await db.query('SELECT home_team_id,away_team_id FROM match_cycles WHERE match_id=$1 AND id=$2',[m.id,id]);
+    if(!cycle)return null;
+    return {matchId:m.slug,cycleId:id,home:cycle.home_team_id,away:cycle.away_team_id,
+      estimates:await estimates(db,id,high,2147483647)};
+  }));
   router.get('/:id/analytics',consistent((db,m,q)=>analytics(db,pool,m,q)));
   router.get('/:id/scorecard',consistent((db,m,q) => {
     const id = q.cycleId ?? m.current_cycle_id;
