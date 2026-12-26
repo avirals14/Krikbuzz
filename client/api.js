@@ -26,7 +26,7 @@ export async function api(path = '', body, signal) {
           },
           body: JSON.stringify(body),
         }
-      : token && path === '/profile'
+      : token && (path === '/profile' || path === '/api/admin')
         ? { cache: 'no-store', headers: { Authorization: 'Bearer ' + token } }
         : {},
   );

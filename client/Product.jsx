@@ -1,3 +1,4 @@
+import { Operations } from './Operations.jsx';
 import { Performance } from './Community.jsx';
 import React, { useState, useEffect, useRef } from 'react';
 import { X, LogOut } from 'lucide-react';
@@ -93,7 +94,7 @@ export function Profile({ fan, login, logout, board }) {
       <p>
         {fan.user.role} · {fan.user.email}
       </p>
-      <Performance key={fan.user.id} board={board} />
+      {fan.user.role === 'admin' ? <Operations /> : <Performance key={fan.user.id} board={board} />}
       <button className="link" onClick={logout}>
         <LogOut />
         Sign out

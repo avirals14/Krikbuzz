@@ -76,7 +76,7 @@ export function matchesRouter(options) {
   const router = Router();
   router.get('/',async (_req,res) => res.json({matches:(await pool.query(lookup)).rows.map(match)}));
   router.post('/:id/simulate',authenticate(options),requireAdmin,async (req,res) => {
-    const ball = await deliver(pool,req.params.id);
+    const ball = await deliver(pool,req.params.id,{actor:req.user.id});
     return ball ? res.json(ball) : missing(res);
   });
   router.get('/:id/balls',async (req,res) => {

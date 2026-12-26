@@ -28,7 +28,7 @@ export function attachHub(server, pool, {
         WHERE b.match_id=$1 AND b.seq>$2 AND b.seq<=$3 ORDER BY b.seq LIMIT $4`,
         [room.id,after,high,batch]).then(({rows})=>rows.map(row=>{
           const ball = serialize(row);
-          return { seq:ball.seq, text:JSON.stringify(ball) };
+          return { seq:ball.seq, created:row.created_at.getTime(), text:JSON.stringify(ball) };
         })).finally(()=>room.pages.delete(key));
       room.pages.set(key,result);
     }
@@ -50,7 +50,7 @@ export function attachHub(server, pool, {
         const high = c.target;
         const rows = await page(room,c.last,high);
         if (!rows.length) throw new Error('Missing page');
-        for (const {seq,text} of rows) {
+        for (const {seq,text,created} of rows) {
           if (seq !== c.last+1) throw new Error('Gap');
           const size = Buffer.byteLength(text);
           const start = performance.now();
@@ -61,6 +61,7 @@ export function attachHub(server, pool, {
           if (c.ws.readyState !== WebSocket.OPEN) return;
           c.ws.send(text,err=>{ if (err) c.ws.terminate(); });
           c.last = seq;
+          if(!c.replaying) metrics.lastLiveMs=Math.max(0,Date.now()-created);
           metrics.sent++;
         }
       }
