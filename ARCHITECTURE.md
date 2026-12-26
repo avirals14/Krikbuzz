@@ -96,3 +96,7 @@ flowchart TD
 ```
 
 Prediction settlement runs inside the delivery transaction. The worker scans for missing commentary and summaries, schedules deterministic BullMQ job IDs and writes unique results. This lets Redis loss recover from PostgreSQL. Index or replace the scan with a durable cursor as history grows. See [fan contracts](docs/FANS.md). Consumers must deduplicate events and reconcile gaps against PostgreSQL. AI work runs outside scoring; numerical answers use stored data. Two hubs on one VM share a host failure risk. Benchmark memory, event loop lag, bandwidth and reconnect load before choosing a scale strategy.
+
+## Submission safeguards
+
+On first startup the scheduler locks the fresh match, creates its first innings and schedules the opening delivery one interval later. The delivery writer persists start events with the first sequence. Recovery preserves the existing schedule. Each API serves recent ball facts immediately with a shared template until a stored commentary row is available. The updates query orders by the numeric ball sequence and scopes recaps to the current fixture. The browser discards mismatched fixture cards and recaps and cancels questions on innings or fixture changes. See [deployment](docs/DEPLOYMENT.md) for the single-host configuration and [submission checks](docs/SUBMISSION.md) for measured limitations.

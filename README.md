@@ -2,7 +2,7 @@
 
 A mobile-first T20 match centre with a continuously running **demo** match. Watch the score change ball by ball, predict the next over, follow the leaderboard, chat with fans and ask questions about the current innings.
 
-[Local app](http://localhost:3000) · [First-time setup](#first-time-setup) · [API](#api) · [Tests and measurements](#tests-and-measurements) · [Architecture](ARCHITECTURE.md)
+[Local app](http://localhost:3000) · [First-time setup](#first-time-setup) · [API](#api) · [Tests and measurements](#tests-and-measurements) · [Architecture](ARCHITECTURE.md) · [Submission audit](docs/SUBMISSION.md) · [Deployment](docs/DEPLOYMENT.md)
 
 ## Run an existing setup
 
@@ -69,7 +69,7 @@ npm run live
 
 Compose uses `postgres:16` and `redis:7-alpine`. Add `--pull never` to the Compose command to require existing images. Seeding creates eight teams and 88 fictional players. It preserves existing match progress. The model command downloads and SHA-256 verifies a 491 MB [Qwen2.5 0.5B Instruct GGUF](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF) under the ignored `.tools` directory. Skip it for hosted inference.
 
-Check [health](http://localhost:3000/api/health) for `{"status":"ok"}`. Refresh the [demo snapshot](http://localhost:3000/api/matches/demo) after a few seconds to confirm that `lastSeq` advances.
+Check [readiness](http://localhost:3000/api/ready) for the scheduler and Redis. Check [health](http://localhost:3000/api/health) for `{"status":"ok"}`. Refresh the [demo snapshot](http://localhost:3000/api/matches/demo) after a few seconds to confirm that `lastSeq` advances.
 
 **Upgrading an existing checkout** — Stop the app, run `npm ci`, migrate, seed, rebuild and restart. Migration 002 rejects legacy fixtures with unrelated teams or more than eleven players per side. Inspect any affected lineup before retrying. Never edit an applied migration.
 
@@ -142,18 +142,17 @@ In `.env`, set `TEST_DATABASE_URL` to a copy of the database URL ending in `/kri
 
 ### Recorded local results
 
-On 26 December 2026, **30 tests passed with zero skips**. A 60-second run against one local API instance with the AI worker active produced the following results.
+On 26 December 2026, **31 tests passed with zero skips** using PostgreSQL and Redis. The separate Chrome regression passed at 320, 390 and 1280 px, including delayed answers, history recovery and an offline scorecard reload. Speech and push inputs were simulated.
 
-| Measure | Observed |
-| --- | ---: |
-| WebSocket clients | 50 |
-| Delivery receipts | 1,200 / 1,200 |
-| Mean / p95 / maximum latency | 34.1 / 55 / 58 ms |
-| Receipts over one second | 0 |
-| Missing, duplicate or out-of-order deliveries | 0 |
-| Reconnect through catch-up | 24.9 ms |
+| Local test | Result |
+| --- | --- |
+| WebSockets | 50 clients for 120 seconds, 2,400/2,400 deliveries |
+| Mean / p95 / maximum latency | 38.67 / 60 / 62 ms |
+| Missing, duplicate, out of order or over one second | 0 |
+| Reconnect through catch-up | 14.19 ms |
+| In-memory engine | 10,000 matches, 0 invalid, 13,934 matches/s |
 
-Latency runs from PostgreSQL insertion to client receipt. This test excludes public network latency and browser REST traffic. Chrome checks covered desktop and mobile layouts, signup, predictions, moderation, Q&A and an offline reload. Physical-device voice and push delivery and public deployment remain unverified.
+The table covers one local host hub. A second 120-second run inside the production Compose network delivered 2,400/2,400 receipts with a 55 ms maximum and 12.30 ms recovery. Public network performance and physical-device delivery remain unverified. See [the full evaluator matrix and measured results](docs/SUBMISSION.md).
 
 [Fan feature checks](docs/FANS.md) · [Two-hub verification](docs/PHASE-3-VERIFICATION.md) · [Engine benchmark](docs/ENGINE-BENCHMARK.md) · [Persistent simulation checks](docs/PHASE-2B-VERIFICATION.md)
 
@@ -170,7 +169,7 @@ Latency runs from PostgreSQL insertion to client receipt. This test excludes pub
 | [server/src/fans/](server/src/fans/) | Predictions, settlement, leaderboard, chat, AI tasks and Web Push |
 | [tests/](tests/) and [benchmarks/](benchmarks/) | Automated checks and separate performance runs |
 
-**Prediction integrity** comes from a unique fan/over record and database locks shared with the delivery writer. Even a wide locks the window. The transaction completing the over awards points only to unsettled picks. The very first fixture initializes on its first delivery, so its opening over has no advance prediction window.
+**Prediction integrity** comes from a unique fan/over record and database locks shared with the delivery writer. Even a wide locks the window. The transaction completing the over awards points only to unsettled picks. The scheduler opens the first prediction window one delivery interval before play starts.
 
 **Scaling considerations** include per-socket memory, network bandwidth, simultaneous reconnect reads and repeated REST refreshes after fan notifications. At 100,000 fans, measure those costs, share cached snapshots and rankings across clients, and distribute connections across hosts. Current measurements establish local performance only.
 
@@ -186,3 +185,4 @@ See the [architecture diagrams](ARCHITECTURE.md), [simulator guide](docs/SIMULAT
 - 23 December 2026 — Codex added persistent scoring, scheduling, REST APIs, failure tests and local benchmarks. Results and limitations are in the Phase 2B verification report.
 - 23 December 2026 — Codex implemented public WebSocket delivery, Redis publication, recovery tests, load measurement and the original no-ball regression. Local results are recorded in the Phase 3 report.
 - 26 December 2026 — Codex added prediction settlement, moderated chat, constrained Qwen inference, AI worker, the React match centre and browser features. Local tests used disposable schemas and the default demo. No hosted deployment was performed.
+- 26 December 2026 — Codex stabilized commentary, recaps, question scope and prediction startup, added Chrome and database regressions, and prepared local container deployment checks.
