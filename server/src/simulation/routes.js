@@ -1,3 +1,4 @@
+import { analytics } from './analytics.js';
 import { shared } from '../realtime/cache.js';
 import { Router } from 'express';
 import { once } from 'node:events';
@@ -121,6 +122,7 @@ export function matchesRouter(options) {
     };
   }
   router.get('/:id',consistent(snapshot));
+  router.get('/:id/analytics',consistent((db,m,q)=>analytics(db,pool,m,q)));
   router.get('/:id/scorecard',consistent((db,m,q) => {
     const id = q.cycleId ?? m.current_cycle_id;
     if (typeof id !== 'string' || !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) return false;

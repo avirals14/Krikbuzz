@@ -112,6 +112,15 @@ test(
       assert.equal(await ask(question), 'Current innings · ' + expected, question);
     while (ball.cycleId === first.cycleId) ball = await next();
     assert.equal(ball.innings, 1);
+    const historical = await api('/analytics?cycleId=' + first.cycleId + '&innings=1&through=1001');
+    assert.equal(historical.seq, 1001);
+    assert.equal(historical.totals.runs, third.score.runs);
+    assert.equal(historical.progression.length, 3);
+    const complete = await api('/analytics?cycleId=' + first.cycleId + '&innings=2');
+    const card = await api('/scorecard?cycleId=' + first.cycleId);
+    assert.equal(complete.totals.runs, card.innings[1].score.runs);
+    assert.equal(complete.totals.wickets, card.innings[1].score.wickets);
+    assert.equal(complete.done, true);
     assert.equal((await api('/updates')).recap, null);
     t.diagnostic('Observed innings 2 and a new fixture by sequence ' + ball.seq);
   },

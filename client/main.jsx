@@ -1,3 +1,4 @@
+import { Analytics } from './Analytics.jsx';
 import { useMatch } from './useMatch.js';
 import React, { useState, useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -598,7 +599,7 @@ function App() {
                   </section>
                   <section className="box feed">
                     <div className="tabs">
-                      {['Live feed', 'Scorecard', 'Highlights'].map((x) => (
+                      {['Live feed', 'Scorecard', 'Analysis', 'Highlights'].map((x) => (
                         <button key={x} aria-pressed={tab === x} onClick={() => select(x)}>
                           {x}
                         </button>
@@ -639,6 +640,8 @@ function App() {
                           );
                         })}
                       </>
+                    ) : tab === 'Analysis' ? (
+                      <Analytics key={m.cycleId} card={card} live={m} />
                     ) : tab === 'Scorecard' ? (
                       cardError ? (
                         <p>Scorecard unavailable.</p>
@@ -728,6 +731,7 @@ function App() {
                           {new Date(past.h.completedAt).toLocaleString()}
                         </h2>
                         <Card card={past.data} />
+                        <Analytics key={past.data.cycleId} card={past.data} />
                       </>
                     )}
                   </>

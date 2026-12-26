@@ -648,3 +648,16 @@ dialog p {
     font-size: 13px;
   }
 }
+
+.feed .tabs {overflow-x:auto;justify-content:space-between;gap:9px}
+.plot-controls{display:flex;gap:4px;flex-wrap:wrap;margin:10px 0}
+.plot-controls button {padding:7px 10px;font-size:13px;border-radius:6px;background:#edf2fc;color:#213454}
+.plot-controls button[aria-pressed=true]{color:white;background:var(--blue)}
+.analysis .plot {width:100%;height:auto;max-height:260px;font-size:10px;fill:currentColor}
+.analysis figcaption,.analysis small {font-size:13px;color:var(--muted)}
+.analysis h3,.analysis figure {margin-top:16px}
+.analysis summary{cursor:pointer;font-weight:600;padding:12px 0}
+.analysis details{border-bottom:1px solid #dce4ee}
+.analysis p{margin:8px 0;overflow-wrap:anywhere}
+.analysis td,.analysis th{padding:7px 3px;white-space:normal}
+@media(max-width:380px){.feed .tabs button{font-size:12px}.feed .tabs{gap:5px;padding:0 6px}}

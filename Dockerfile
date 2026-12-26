@@ -17,6 +17,7 @@ for (const name of bindings) pkg.dependencies[name] = packages['node_modules/' +
 require('node:fs').writeFileSync('package.json', JSON.stringify(pkg));
 NODE
 RUN --mount=type=cache,target=/root/.npm npm ci --omit=optional --no-audit --no-fund --fetch-retries=1
+COPY shared/ shared/
 COPY client/ client/
 RUN npm run build
 
@@ -27,6 +28,7 @@ COPY --from=build /app/client/dist ./client/dist
 COPY --from=build /app/server/package.json ./server/package.json
 COPY package.json ./
 RUN node -e "import('node-llama-cpp').then(({getLlama})=>getLlama({gpu:false,build:'never'}))"
+COPY shared/ shared/
 COPY server/src/ server/src/
 ENV NODE_ENV=production PORT=3000
 USER node

@@ -67,6 +67,16 @@ test('Chrome: reset answers across real transitions, recover history, cache scor
   }
   await page.setViewportSize({ width: 390, height: 850 });
   await wait('Dot ball.');
+  await click('Analysis');
+  await page.waitForSelector('.analysis .plot');
+  for (const width of [320, 360, 390, 430, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 840 });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+  }
+  await page.setViewportSize({ width: 390, height: 850 });
+  await click('Worm');
+  await click('Run rates');
+  await click('Live feed');
   await click('Ask the match');
   await click('Dictate question');
   assert.equal(await page.getByLabel('Question', { exact: true }).inputValue(), 'How many sixes?');
@@ -102,7 +112,7 @@ test('Chrome: reset answers across real transitions, recover history, cache scor
   await wait('Scorecard unavailable.');
   await page.locator('button.row').first().click();
   await page.waitForSelector('table');
-  assert.equal(await page.locator('table').count(), 4);
+  assert.equal(await page.locator('.card > table').count(), 4);
   await click('Match');
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   await page.context().setOffline(true);

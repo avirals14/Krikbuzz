@@ -1,0 +1,8 @@
+# Delivery analytics v1
+
+`GET /api/matches/demo/analytics?cycleId=<uuid>&innings=1&through=<seq>` defaults to the current fixture, innings one and the latest committed sequence. The response identifies its cycle, innings and final included sequence. A cutoff before the innings returns 404. Add `facts=1` for the serialized prefix. The browser reads once, appends live deliveries and reloads after a gap. Historical views use an explicit fixture. Projection caches share promises and expire after five seconds.
+
+- Manhattan bars include all runs and wicket markers. The worm and current/required rates use over endpoints including the partial over. The response also includes per-delivery progression. Plain SVG and a native table avoid a new runtime dependency for three small series.
+- A dot is a legal delivery with zero runs, including scoreless wickets. Rotation counts odd batter runs per legal ball. Boundary frequency is fours and sixes off the bat per delivery including extras in the denominator. Balls faced exclude wides. Short final blocks remain visible.
+- Windows include all events after the preceding legal-ball boundary, including illegal deliveries before the next legal ball. Phase boundaries are 36 and 90 legal balls. Bowling spells continue across one intervening over. Economy is undefined before a legal ball. Partnerships count extras and end on dismissal.
+- The first-innings projection extends the current pace to the 120-ball T20 limit and freezes on completion. There is no weather model. The reducer accepts a shorter limit for tests. The live engine only schedules T20. Key events are wickets, reaching 15 runs in an over and reaching the chase target. These are descriptive markers, not causal claims.
