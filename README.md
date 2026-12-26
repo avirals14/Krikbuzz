@@ -4,17 +4,26 @@ A mobile-first T20 match centre with a continuously running **demo** match. Watc
 
 [Local app](http://localhost:3000) · [First-time setup](#first-time-setup) · [API](#api) · [Tests and measurements](#tests-and-measurements) · [Architecture](ARCHITECTURE.md) · [Submission audit](docs/SUBMISSION.md) · [Deployment](docs/DEPLOYMENT.md)
 
+## Advanced match centre
+
+Open **Analysis** for phase splits, partnerships and seeded win estimates. In **History**, select a finished fixture and choose **Replay match** to step through deliveries or ask a question at the playback cursor. Professional commentary uses model-selected wording. Analytical and enthusiastic modes reuse the same stored facts. The fallback appears while the worker runs.
+
+Sign up with a fresh address to predict, react or vote. **Profile** shows private prediction results and alert preferences. Admin accounts see **Match operations** there. Choose two teams and edit the batting orders before creating a sandbox. Each click advances that sandbox by one delivery. The regular scheduler only runs demo.
+
+See the [advanced verification log](docs/ADVANCED-ROADMAP.md), [analytics](docs/ANALYTICS.md), [probability model](docs/PROBABILITY.md) and [analyst limits](docs/ANALYST.md).
+
 ## Run an existing setup
 
 From the repository root with Node.js 24 and Docker running, start the services below. Skip this step if the app is already running.
 
 ```sh
 docker compose up -d --wait
+npm run db:migrate
 npm run build
 npm run live
 ```
 
-Open **[localhost:3000](http://localhost:3000)**. The build step is only needed when the client changes or `client/dist` is missing. `npm run live` starts the API and WebSocket hub, simulator, Redis publisher and AI worker. Run it once. `npm start` starts only the API and hub.
+Open **[localhost:3000](http://localhost:3000)**. The build step is only needed when the client changes or `client/dist` is missing. `npm run live` starts the API and WebSocket hub, simulator, Redis publisher, win-estimate process and AI worker. Run it once. `npm start` starts only the API and hub.
 
 - **Watch** the demo without an account. The simulator targets one delivery every 2.5 seconds. Wides and no-balls advance the feed sequence, while only legal balls advance the over.
 - **Ask** “Who is the top scorer?” or “How many balls are left?” Answers use the current innings.
@@ -102,6 +111,8 @@ Use JSON request bodies. For protected routes send `Authorization: Bearer <token
 | `POST /api/matches/:id/ask` | Public | `{question}` → `{answer}` |
 | `POST /api/matches/:id/simulate` | Admin | Advance the match with the same engine as the scheduler |
 
+Additional match routes include GET /analytics and /probabilities, authenticated GET /profile and fan POST /community with cycleId and either emoji or choice (home, away, tie). Leaderboard scopes are lifetime (default), cycle and daily (UTC). GET /api/admin and POST /api/admin/sandbox require an admin. The sandbox takes home and away objects, each with a team id and an order array of eleven selected player IDs.
+
 ### WebSocket replay
 
 1. Fetch the match snapshot and render it. Use its `lastSeq` as the initial cursor.
@@ -109,7 +120,7 @@ Use JSON request bodies. For protected routes send `Authorization: Bearer <token
 3. Apply JSON messages with `"type":"ball"` in increasing numeric `seq` order. Save the cursor only after applying the delivery.
 4. On reconnect, send the last applied cursor. The hub reads committed deliveries from PostgreSQL in order before continuing live. Redis signals new writes. A periodic database check recovers missed signals.
 
-The web client adds `fans=1` to receive notifications to refresh chat and fan data. The default stream carries balls only. See [realtime operations](docs/REALTIME.md) for two-hub setup, backpressure and recovery.
+The web client adds `rich=1` to receive shared snapshots, commentary, chat, rankings, community activity and probability updates. Legacy `fans=1` hints remain supported. The default stream carries balls only. See [realtime operations](docs/REALTIME.md) for two-hub setup, backpressure and recovery.
 
 ## AI and browser features
 
@@ -117,7 +128,7 @@ The web client adds `fans=1` to receive notifications to refresh chat and fan da
 - **Ask the Match** maps questions to supported queries. SQL supplies the numbers. Unsupported questions receive a refusal. Raw model prose never reaches the fan.
 - **Moderation** combines local sentiment classification with an insult filter. Sarcasm, negative feedback and multilingual slang can be misclassified. Hosted inference uses explicit abuse classification.
 - **Hosted inference** takes precedence when configured. Set `AI_URL` to the full OpenAI-compatible chat completions endpoint, plus `AI_MODEL` and `AI_KEY`. This sends task inputs to that provider. If inference fails, commentary uses templates, supported questions can use SQL and chat submissions are blocked. The `ai_usage_logs` table records model, latency, available token counts and fallback status.
-- **Offline scorecard** requires a prior online visit. Cached scores may be stale until reconnection. Voice questions depend on browser speech recognition and microphone permission.
+- **Offline scorecard** requires a prior online visit. The service worker saves the last public score and up to ten previously opened historical cards. Cached scores may be stale until reconnection. Voice questions depend on browser speech recognition and microphone permission.
 - **Wicket alerts** require notification permission and Web Push support. Generate a key pair with the command below. Store the keys privately as `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`, set `VAPID_SUBJECT` to a contact URL and restart. Use localhost or HTTPS for browser features.
 
 ```sh
@@ -138,9 +149,15 @@ In `.env`, set `TEST_DATABASE_URL` to a copy of the database URL ending in `/kri
 | --- | --- |
 | `npm test` | Run contract, integration and unit tests with Node's test runner. |
 | `npm run benchmark` | Load seeded squads, close the pool and simulate 10,000 matches in memory. No match results are persisted. |
-| `npm run load:ws -- --clients=50 --duration=60` | Test a running local feed and reconnect probe. The script needs access to the same PostgreSQL database to compare receipts against committed balls. |
+| `npm run load:ws -- --clients=50 --duration=120` | Test a running local feed and reconnect probe. The script needs access to the same PostgreSQL database to compare receipts against committed balls. |
 
-### Recorded local results
+Run `npm run benchmark:analyst` with a local model, `npm run benchmark:odds` with seeded squads and `npm run benchmark:browser -- 4 24` with isolated test services. Chrome and playwright-core on the Node resolution path are required for the browser benchmark and `node --env-file=.env --test tests/browser/match.js`. The opt-in tests/browser/smoke.js requires SMOKE_ORIGIN pointing to a local test stack. It creates a fan and writes test activity.
+
+### Advanced branch results
+
+On 27 December 2026, 39 tests passed with zero skips. Chrome passed seven analysis widths, repeated transitions, replay, offline history and admin sandbox checks. The local production rehearsal delivered 2,400/2,400 WebSocket receipts to 50 clients over 120 seconds with a maximum latency of 47 ms. See [the measured results and outstanding checks](docs/ADVANCED-ROADMAP.md#phase-11--c5cc4c2).
+
+### Earlier submission results
 
 On 26 December 2026, **31 tests passed with zero skips** using PostgreSQL and Redis. The separate Chrome regression passed at 320, 390 and 1280 px, including delayed answers, history recovery and an offline scorecard reload. Speech and push inputs were simulated.
 
@@ -186,3 +203,5 @@ See the [architecture diagrams](ARCHITECTURE.md), [simulator guide](docs/SIMULAT
 - 23 December 2026 — Codex implemented public WebSocket delivery, Redis publication, recovery tests, load measurement and the original no-ball regression. Local results are recorded in the Phase 3 report.
 - 26 December 2026 — Codex added prediction settlement, moderated chat, constrained Qwen inference, AI worker, the React match centre and browser features. Local tests used disposable schemas and the default demo. No hosted deployment was performed.
 - 26 December 2026 — Codex stabilized commentary, recaps, question scope and prediction startup, added Chrome and database regressions, and prepared local container deployment checks.
+
+- 27 December 2026 — Codex implemented and tested the advanced branch. The [verification log](docs/ADVANCED-ROADMAP.md) tracks changes, local measurements and limitations.

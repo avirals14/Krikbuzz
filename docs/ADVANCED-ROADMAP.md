@@ -39,3 +39,51 @@ server/src/odds, migration 007, live supervisor, probability history REST, opt-i
 ### Phase 4 · 40c5444
 
 server/src/fans/analyst.js and tools.js, scenario worker thread, client context, benchmark corpus and integration coverage. The suite passed 37/37 after fixing a singular noun expectation. [117 questions](ANALYST.md) passed with model on and off. Local classification only confirmed 11/80 supported intents. Deterministic tool execution remains authoritative. One-turn context, limited syntax and no physical microphone test.
+
+### Phase 5 · 89fd3ab
+
+client/main.jsx, Product.jsx, product.css and tests/browser/match.js. Responsive score layout, compact score, theme controls, player sheets, sticky Ask and legal-ball countdown. Production build and Chrome regression passed at 320, 360, 390, 430, 768, 1024 and 1440 px. Keyboard and layout checks are partial. No screen-reader certification.
+
+### Phase 6 · 27b6632
+
+client/Replay.jsx, shared analytics, historical scenarios and browser regression. Replay derives the scorecard from the selected prefix, isolates questions by cursor and pauses on interaction. Chrome exercised the first delivery, next/previous, a 119-balls-left answer, 10× playback, over selection through delivery 121, return to live and offline scorecard. Analyst integration tests check scope and isolation. Playback uses simulation time, with no historical audio.
+
+### Phase 7 · b49cd20
+
+Migration 008, fans/community.js, reads and routes, hub views, client/Community.jsx and tests. Rich clients receive aggregate picks, votes and recent emoji counts. One poll vote per fixture. A locked user row serializes the five reactions per ten seconds limit. Profile shows the last 100 picks and computes rank over all settled fans. Daily rankings use the UTC date of the sixth legal delivery. Badges never change official points. 37/37 passed including duplicate submissions and concurrent reactions. Chrome created a result image. Historical reaction retention and precomputed long-term standings are future scaling work.
+
+### Phase 8 · 06320a1
+
+Migration 009, fans/context.js, worker, phrases, live mode picker and archive report. A shared job reads the innings prefix. The model chooses a professional line. Analytical and enthusiastic versions are deterministic. Estimated shifts require adjacent estimates with matching trial counts and at least two percentage points of movement. Late estimates are omitted. Instant fallback is available before the job finishes. The partnership test initially used a chase where the required rate had priority. Its corrected first-innings fixture passed. 38/38, build and Chrome passed. English only pending Hindi and Hinglish quality evaluation. Old rows have no variants. The post-match score and leading players are computed from the archived card.
+
+### Phase 9 · 41a8f07
+
+Migration 010, operations.js, index, hub, delivery transaction, client/Operations.jsx and integration test. Admin role checked from SQL. Dashboard shows up to 30 matches, hub samples within 16 seconds, last live enqueue delay, 60 demo gaps, queue, outbox, moderation, model usage, CPU and memory. The admin can reorder the seeded players and advance a separate sandbox manually. Create and simulate actions are audited atomically. 39/39, build and Chrome passed. Verified 401/403, invalid teams, redaction, reversed opening striker, simultaneous demo and sandbox writes. Seed IDs use PostgreSQL GUID syntax. Browser automation has not driven the admin UI. Metrics refresh on request. Last enqueue delay excludes client network transit.
+
+### Phase 10 · 75f73b9
+
+Migration 011, push preferences, worker, public/sw.js, main.jsx, Fans.jsx and browser tests. Wickets plus optional 50 and 100 milestones, either current team or all fixtures, English (India) speech input. Cache v4 stores the shell, latest public score, history index and up to ten opened historical cards. It bypasses Authorization and private routes. 39/39 and Chrome passed with offline current and historical scorecards, stale v3 cache cleanup, simulated speech and notification. The production stack passed signup, prediction, chat and Ask. No physical device, push provider delivery, real microphone or app installation verification.
+
+### Phase 11 · c5cc4c2
+
+Local verification on 27 December 2026 against application commit 75f73b9. Added regressions in tests/integration/fans.test.js and tests/browser/{match,smoke}.js. The dashboard row assertion originally expected a text node ending at the sequence. Scoping it to the sandbox article confirmed the updated sequence and fixture together.
+
+- npm test on Node 24 with isolated PostgreSQL schemas and Redis channels passed 39/39 with zero skips in 12.938 seconds. This includes HTTP contracts, role checks, upgrade and rollback, concurrent settlement, rank 102, chat suppression on model outage and recovery, multi-hub Redis subscriber interruption and SQL repair, server restart replay and fixture isolation. Redis interruption used disconnects and publication failures. No shared service was stopped to simulate an outage.
+- npm run build passed with module directive warnings. Chrome passed the seven analysis widths, keyboard Escape, simulated push and speech, a chase starting after delivery 120 and ending at 121, delayed responses, archive retry, result card, replay, offline history, cache upgrade and a real admin control flow. Database tests also crossed innings and cycle boundaries up to sequence 1247. No independent screen-reader or physical device test.
+- Docker Compose rebuilt and started the dedicated kbadvanced project on localhost port 3300. The app, PostgreSQL and Redis passed health checks. Chrome at 390 px exercised signup 201, prediction 201, reaction and poll 201, chat 201 and 422, and Ask 200. Live updates returned stored contextual variants alongside instant fallback. No public deployment.
+- npm run benchmark used seed 20261223. 10,000 matches, 2,335,971 deliveries, zero invalid matches and 15,912.294 matches/s. Mean first innings 158.304, median 159, range 31–260. Below 100 was 2.39%, above 220 was 0.71%. All out in 14.37% of first innings and 16.315% overall. Mean powerplay 52.728, middle rate 7.406, death rate 8.564. Completed overs split 30.475%, 43.538%, 25.987% in ascending bucket order. No scoring recalibration.
+- npm run benchmark:odds completed 1,000 / 2,500 / 5,000 trials in 29.23 / 58.46 / 111.44 ms in the first innings and 10.04 / 16.72 / 33.53 ms in the chase. These are execution times. Predictive calibration against independent matches remains open.
+- npm run benchmark:analyst with local Qwen passed 117/117. 80 answers, 33 refusals, 4 clarifications, zero unexpected numeric tokens. Median 699.17 ms and p95 873.69 ms. Model calls averaged 862.71 ms. 70 of the 80 supported cases relied on deterministic intent fallback. Corpus accuracy is not a general model accuracy claim.
+- npm run benchmark:browser -- 4 24 ran four real Chrome clients for 60.002 seconds. Zero steady-state REST calls, 1,323 SQL statements (55.125 per delivery), 56 Redis messages, 453 ms CPU, 110.93 MiB RSS, p95 36 ms, max 210 ms, reconnect 11.46 ms. SQL cost increased from Phase 1 after adding community and probability reads but remains below the original 139.54 statements per delivery.
+
+| Compose ball sockets | Seconds | Receipts | p95 / max ms | Reconnect ms |
+| --- | ---: | ---: | ---: | ---: |
+| 50 | 120.009 | 2,400 / 2,400 | 44 / 47 | 12.40 |
+| 100 | 30.001 | 1,200 / 1,200 | 49 / 50 | 12.37 |
+| 500 | 30.001 | 6,000 / 6,000 | 57 / 65 | 32.59 |
+
+Ran benchmarks/ws.js inside the Compose network with --urls=ws://app:3000/ws, the listed client counts and 120/30/30 second durations. Every run had zero missing, duplicate, out-of-order, inconsistent or over-one-second receipts, zero connection failures and zero pending outbox events at sampling. Across 73 consecutive persisted gaps between sequences 2314 and 2387 the mean was 2,500 ms and maximum 2,506 ms. These tests cover local ball-only connections, with a separate browser sample above.
+
+## Remaining work
+
+The next engineering task is a longer rich-client soak with concurrent profile reads, chat, voting and reconnect storms, measuring outbound payloads and database wait under fan activity. Add retention for reactions and inactive hub samples, evaluate probability calibration and multilingual commentary quality, and validate installation, screen readers, microphone and VAPID delivery on physical devices. A public endpoint test requires deployment authorization. No public capacity claim follows from the local measurements.
