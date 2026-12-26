@@ -1,3 +1,4 @@
+import {issueToken} from '../../server/src/auth/tokens.js';
 // Run after npm run build with Chrome and playwright-core available via NODE_PATH.
 import { createRequire } from 'node:module';
 import test from 'node:test';
@@ -152,6 +153,15 @@ test('Chrome: reset answers across real transitions, recover history, cache scor
   await page.locator('button.row').first().click();
   await page.waitForSelector('table');
   assert.equal(await page.evaluate(async()=>!!await caches.match('/api/matches/demo/profile')),false);
+  await page.context().setOffline(false);
+  const {rows:[user]}=await pool.query("INSERT INTO users(email,name,password_hash,role) VALUES('operator@example.com','Operator','fixture','admin') RETURNING id,name,email,role");
+  await page.evaluate(f=>localStorage.setItem('fan',JSON.stringify(f)),{user,token:issueToken(user.id,'b'.repeat(40)),expires:Date.now()+60000});
+  await page.reload();
+  await click('Operator');
+  await click('Create sandbox');
+  await click('Bowl one delivery');
+  await page.locator('article').filter({hasText:'sandbox-'}).filter({hasText:/Innings 1 .*#1sandbox-/}).waitFor();
+  assert.equal(await page.evaluate(async()=>!!await caches.match('/api/admin')),false);
   assert.deepEqual(errors, []);
   t.diagnostic(
     'First innings closed at ' +

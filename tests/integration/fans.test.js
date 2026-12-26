@@ -18,8 +18,14 @@ test(
     await migrate(db);
     await seed(db);
     const secret = 'a'.repeat(40);
+    let offline = false;
     const model = createServer((req, res) => {
       req.resume();
+      if (offline) {
+        res.writeHead(503);
+        res.end();
+        return;
+      }
       res.end(JSON.stringify({ choices: [{ message: { content: 'A' } }] }));
     }).listen(0, '127.0.0.1');
     await once(model, 'listening');
@@ -60,9 +66,11 @@ test(
     assert.equal((await api('alerts', { ...sub, keys: { auth: '', p256dh: '' } })).status, 400);
     assert.equal((await api('alerts', sub)).status, 204);
     assert.equal((await api('alerts', sub)).status, 204);
-    const team=(await db.query("SELECT id FROM teams LIMIT 1")).rows[0].id;
-    assert.equal((await api('alerts',{...sub,team,milestones:true})).status,204);
-    assert.deepEqual((await db.query('SELECT milestones,team_id FROM push_subscriptions')).rows,[{milestones:true,team_id:team}]);
+    const team = (await db.query('SELECT id FROM teams LIMIT 1')).rows[0].id;
+    assert.equal((await api('alerts', { ...sub, team, milestones: true })).status, 204);
+    assert.deepEqual((await db.query('SELECT milestones,team_id FROM push_subscriptions')).rows, [
+      { milestones: true, team_id: team },
+    ]);
     assert.equal((await db.query('SELECT endpoint FROM push_subscriptions')).rowCount, 1);
     const dot = () => deliver(db, 'demo', { random: () => 0 });
     await Promise.all([prepareOpening(db), prepareOpening(db)]);
@@ -130,6 +138,19 @@ test(
       Array.from({ length: 5 }, () => api('chat', { text: 'Great shot' })),
     );
     assert.deepEqual(attempts.map((r) => r.status).sort(), [201, 201, 201, 201, 429]);
+    offline = true;
+    assert.equal((await api('chat', { text: 'Testing outage' }, 1)).status, 503);
     assert.equal((await (await api('chat')).json()).messages.length, 4);
+    offline = false;
+    assert.equal((await api('chat', { text: 'Back online' }, 1)).status, 201);
+    await db.query(
+      `WITH extra AS (
+      INSERT INTO users(email,name,password_hash)
+      SELECT 'r'||n||'@example.com','Test fan','fixture' FROM generate_series(1,101) n RETURNING id
+    ) INSERT INTO predictions(user_id,over_id,bucket,points)
+    SELECT e.id,p.over_id,'0-5',10 FROM extra e CROSS JOIN predictions p WHERE p.user_id=$1`,
+      [rows[0].id],
+    );
+    assert.equal((await (await api('profile')).json()).rank, 102);
   },
 );
