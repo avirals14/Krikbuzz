@@ -1,36 +1,65 @@
 # Krikbuzz Live
 
-Mobile-first cricket match centre. React and Tailwind run on the same origin as the Express API. Follow the match, predict the next over, see live rankings, chat, review scorecards and ask questions about the current innings.
+A mobile-first T20 match centre with a continuously running **demo** match. Watch the score change ball by ball, predict the next over, follow the leaderboard, chat with fans and ask questions about the current innings.
 
-## Quick start on an already configured machine
+[Local app](http://localhost:3000) · [First-time setup](#first-time-setup) · [API](#api) · [Tests and measurements](#tests-and-measurements) · [Architecture](ARCHITECTURE.md)
 
-From the repository root use Node 24. Run `docker compose up -d --wait`, `npm run build` and `npm run live`. Open http://localhost:3000. The live command starts the API, publisher, simulator and AI worker together. Avoid starting extra copies while those processes are running. Select Sign in then Create an account to make a fan account. There are no shared credentials.
+## Run an existing setup
 
-On first setup follow the instructions below. The local model command downloads and checks a 491 MB Qwen2.5 0.5B Instruct Q4_K_M GGUF. It stays under the ignored .tools directory. For hosted inference supply a chat completions endpoint, model and key in AI_URL, AI_MODEL and AI_KEY. With no model, approved templates supply fallback commentary, SQL still handles supported questions and chat fails closed. For Web Push generate keys locally with `node -e "console.log(require('web-push').generateVAPIDKeys())"`, put them only in private .env and set VAPID_SUBJECT to a contact URL. Use HTTPS or localhost for service workers, alerts and microphone access.
+From the repository root with Node.js 24 and Docker running, start the services below. Skip this step if the app is already running.
 
-## Requirements
+```sh
+docker compose up -d --wait
+npm run build
+npm run live
+```
 
-- Node.js 24 (project-local Windows copy may be placed in `.tools/node24`) and npm.
-- Docker with Compose and the `postgres:16` and `redis:7-alpine` images for the documented local services.
-- npm dependencies are pinned in `server/package.json` and `package-lock.json`. Install with `npm ci` when network access and installation are approved. The built-in Node test runner and fetch provide test tooling.
+Open **[localhost:3000](http://localhost:3000)**. The build step is only needed when the client changes or `client/dist` is missing. `npm run live` starts the API and WebSocket hub, simulator, Redis publisher and AI worker. Run it once. `npm start` starts only the API and hub.
 
-## Windows PowerShell setup
+- **Watch** the demo without an account. The simulator targets one delivery every 2.5 seconds. Wides and no-balls advance the feed sequence, while only legal balls advance the over.
+- **Ask** “Who is the top scorer?” or “How many balls are left?” Answers use the current innings.
+- **Play** by selecting **Sign in → Create an account**. Choose `0-5`, `6-10` or `11+` before the first delivery of an over. An exact pick earns 10 points, an adjacent pick earns 3 and the remaining pick earns 0.
+- **Chat** with other fans. Only approved messages appear. Each user gets five attempts per ten seconds, including rejected messages.
 
-If using the project-local Node copy, prepend it to the current shell only:
+Stop the live processes with Ctrl+C. Run `docker compose down` to stop the database and Redis while retaining their named volumes.
+
+## First-time setup
+
+Use Node.js **24** with npm and Docker Compose v2. The app was tested with Node **24.24.0**. Compose runs PostgreSQL 16 and Redis 7 Alpine on loopback. The API and frontend run on the host.
+
+### 1. Install the locked workspaces
+
+Run these commands in PowerShell at the repository root. If Node 24 is already on your PATH, skip the first line.
 
 ```powershell
 $env:Path = "$PWD\.tools\node24;$env:Path"
 node --version
-npm --version
 npm ci
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-Edit `.env`: replace the PostgreSQL password in both `POSTGRES_PASSWORD` and `DATABASE_URL`, and set a random `JWT_SECRET` of at least 32 bytes. URL-encode special characters in the URL password. Generate a secret with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`. Keep the file private and outside Git.
+On macOS or Linux, select Node 24, run `npm ci` and use `cp -n .env.example .env`.
 
-```powershell
-docker compose up -d --pull never
-docker compose ps
+### 2. Configure the private environment
+
+Edit `.env` before the first database startup. See [.env.example](.env.example) for all settings. Keep credentials and tokens out of Git.
+
+| Setting | What to set |
+| --- | --- |
+| `POSTGRES_PASSWORD`, `DATABASE_URL` | Replace both password placeholders with the same password. URL-encode special characters in the connection URL. |
+| `JWT_SECRET` | Generate a separate random secret of at least 32 bytes using the command below. |
+| `PORT` | Defaults to `3000`. Adjust browser and API URLs if changed. |
+| `PG_PORT`, `REDIS_PORT` | Default to `5432` and `6379`. If occupied, change the ports and update `DATABASE_URL` and `REDIS_URL` to match. |
+| `LOCAL_MODEL` | Keep `.tools/qwen.gguf` for local CPU inference. See [AI and browser features](#ai-and-browser-features) for hosted inference. |
+
+```sh
+node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
+```
+
+### 3. Start the match centre
+
+```sh
+docker compose up -d --wait
 npm run db:migrate
 npm run db:seed
 npm run model
@@ -38,66 +67,114 @@ npm run build
 npm run live
 ```
 
-The images must already be present for `--pull never`. If missing, obtain the approved images before starting. Open `http://localhost:3000/api/health`; it returns exactly `{"status":"ok"}`. Stop the server with Ctrl+C.
+Compose uses `postgres:16` and `redis:7-alpine`. Add `--pull never` to the Compose command to require existing images. Seeding creates eight teams and 88 fictional players. It preserves existing match progress. The model command downloads and SHA-256 verifies a 491 MB [Qwen2.5 0.5B Instruct GGUF](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF) under the ignored `.tools` directory. Skip it for hosted inference.
 
-```powershell
-docker compose down
+Check [health](http://localhost:3000/api/health) for `{"status":"ok"}`. Refresh the [demo snapshot](http://localhost:3000/api/matches/demo) after a few seconds to confirm that `lastSeq` advances.
+
+**Upgrading an existing checkout** — Stop the app, run `npm ci`, migrate, seed, rebuild and restart. Migration 002 rejects legacy fixtures with unrelated teams or more than eleven players per side. Inspect any affected lineup before retrying. Never edit an applied migration.
+
+### Accounts and roles
+
+There are no shared test credentials. Signup always creates a fan. Passwords require at least eight characters and at most 72 UTF-8 bytes. Tokens expire after one hour. The server loads the current role from PostgreSQL for each authenticated request.
+
+To create a local admin, set `ADMIN_EMAIL`, `ADMIN_NAME` and `ADMIN_PASSWORD` in the private environment, run `npm run admin:create`, then remove those values. Use a separate email. The command leaves an existing admin unchanged and never promotes a fan.
+
+## API
+
+Use JSON request bodies. For protected routes send `Authorization: Bearer <token>`. Replace `:id` with `demo` for the continuous match.
+
+| Method and path | Access | Input or result |
+| --- | --- | --- |
+| `GET /api/health` | Public | `{"status":"ok"}` |
+| `POST /api/auth/signup` | Public | `{email,password,name}` → `{token,user}` |
+| `POST /api/auth/login` | Public | `{email,password}` → `{token,user}` |
+| `GET /api/auth/me` | Signed in | `{user}` |
+| `GET /api/matches` | Public | Match list including `demo` |
+| `GET /api/matches/:id` | Public | Score snapshot and `lastSeq` |
+| `GET /api/matches/:id/balls?since=0` | Public | `{balls:[...]}` with every later delivery in sequence order |
+| `GET /api/matches/:id/scorecard` | Public | Batting and bowling figures |
+| `GET /api/matches/:id/history` | Public | Match history |
+| `GET /api/matches/:id/updates` | Public | Prediction window, commentary and latest recap |
+| `POST /api/matches/:id/predictions` | Fan | `{innings,over,bucket}` with optional `cycleId`. Duplicate or closed picks return 409. |
+| `GET /api/matches/:id/leaderboard` | Public | Top 100 fans by settled points across match cycles |
+| `GET /api/matches/:id/chat` | Public | Recent approved messages |
+| `POST /api/matches/:id/chat` | Signed in | `{text}` up to 300 characters. Rejected messages return 422, rate limits 429 and unavailable moderation 503. |
+| `POST /api/matches/:id/ask` | Public | `{question}` → `{answer}` |
+| `POST /api/matches/:id/simulate` | Admin | Advance the match with the same engine as the scheduler |
+
+### WebSocket replay
+
+1. Fetch the match snapshot and render it. Use its `lastSeq` as the initial cursor.
+2. Connect to `ws://localhost:3000/ws?matchId=demo&since=<cursor>`. Use `since=0` to replay the full history.
+3. Apply JSON messages with `"type":"ball"` in increasing numeric `seq` order. Save the cursor only after applying the delivery.
+4. On reconnect, send the last applied cursor. The hub reads committed deliveries from PostgreSQL in order before continuing live. Redis signals new writes. A periodic database check recovers missed signals.
+
+The web client adds `fans=1` to receive notifications to refresh chat and fan data. The default stream carries balls only. See [realtime operations](docs/REALTIME.md) for two-hub setup, backpressure and recovery.
+
+## AI and browser features
+
+- **Commentary and recaps** run asynchronously through BullMQ. The model selects grounded wording from stored facts. Each delivery has a unique commentary record. Recaps include up to three highlights. The worker can recover missing work from PostgreSQL.
+- **Ask the Match** maps questions to supported queries. SQL supplies the numbers. Unsupported questions receive a refusal. Raw model prose never reaches the fan.
+- **Moderation** combines local sentiment classification with an insult filter. Sarcasm, negative feedback and multilingual slang can be misclassified. Hosted inference uses explicit abuse classification.
+- **Hosted inference** takes precedence when configured. Set `AI_URL` to the full OpenAI-compatible chat completions endpoint, plus `AI_MODEL` and `AI_KEY`. This sends task inputs to that provider. If inference fails, commentary uses templates, supported questions can use SQL and chat submissions are blocked. The `ai_usage_logs` table records model, latency, available token counts and fallback status.
+- **Offline scorecard** requires a prior online visit. Cached scores may be stale until reconnection. Voice questions depend on browser speech recognition and microphone permission.
+- **Wicket alerts** require notification permission and Web Push support. Generate a key pair with the command below. Store the keys privately as `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`, set `VAPID_SUBJECT` to a contact URL and restart. Use localhost or HTTPS for browser features.
+
+```sh
+node -e "console.log(require('web-push').generateVAPIDKeys())"
 ```
 
-This retains named data volumes. Removing volumes deletes local data; no volume removal is needed for normal teardown.
+## Tests and measurements
 
-## Upgrading Phase 1
+For full integration coverage, create a dedicated test database once with PostgreSQL running.
 
-With the database running, run `npm ci`, `npm run db:migrate` and then `npm run db:seed`. Migration 002 adds player ratings and enforces fixture membership and batting order. Reseeding assigns distinct fictional names to the original 88 player IDs. It leaves existing lineups and match progress intact. An invalid legacy selection (third team or more than eleven per side) will abort migration. Review that fixture before retrying.
-
-Optional pool settings are positive integers. `PG_POOL_MAX` defaults to 10 (maximum 500), `PG_CONNECT_TIMEOUT_MS` to 5000 (maximum 300000) and `PG_IDLE_TIMEOUT_MS` to 30000 (maximum 3600000). Idle client failures emit a fixed message without error details.
-
-## Authentication
-
-POST JSON to `/api/auth/signup` with `email`, `password`, and `name`. Signup creates a fan and returns `{token,user}`. POST `email` and `password` to `/api/auth/login` for the same response. Send `Authorization: Bearer <token>` to `GET /api/auth/me`, which returns `{user}`. Tokens expire after one hour. Email is trimmed and lowercased; passwords must contain at least eight characters and at most 72 UTF-8 bytes. Duplicate emails return 409, invalid input 400 and invalid credentials or tokens 401.
-
-There are no shared test accounts. Sign up with a local test email and password. To provision a local admin, set `ADMIN_EMAIL`, `ADMIN_NAME` and `ADMIN_PASSWORD` in the environment or private `.env`, then run `npm run admin:create`. Remove those values afterwards. Repeating the command for an existing admin leaves it unchanged; an existing fan is never promoted. Admin privileges are read from the database on each authenticated request.
-
-## Tests
-
-`npm test` discovers *.test.js recursively under tests/unit, tests/integration and tests/contract on Node 24. Keep load tests and benchmarks outside these directories. Database tests are skipped unless `TEST_DATABASE_URL` is set. Create a separate local test database:
-
-```powershell
+```sh
 docker compose exec postgres createdb -U krikbuzz krikbuzz_test
 ```
 
-Set `TEST_DATABASE_URL` in the private `.env` to the URL of that database, using the local password, then run `npm test`. The suite requires a database name ending in `_test`, creates a random schema, and drops only that schema after the run. It exercises migrations, repeated seeds, concurrent signup, login, tokens and the admin guard. CI supplies its own PostgreSQL and Redis services.
+In `.env`, set `TEST_DATABASE_URL` to a copy of the database URL ending in `/krikbuzz_test` and `TEST_REDIS_URL` to an isolated Redis service. The suite uses temporary schemas and channel prefixes. Missing test settings can cause integration tests to be skipped. Check the skipped count.
 
-## In-memory T20 engine
-
-Run `npm run benchmark` separately from `npm test` after migration and seeding. It reads the eight squads once using DATABASE_URL and closes the pool before timing 10,000 matches. It writes JSON to stdout and saves no matches. See [benchmark results and assumptions](docs/ENGINE-BENCHMARK.md).
-
-## Persistent demo
-
-After migration and seeding, start the API with `npm start`. In a second terminal using Node 24 run `npm run simulator`. Alternatively `npm run simulator:once` writes one manual delivery. GET http://localhost:3000/api/matches/demo and http://localhost:3000/api/matches/demo/balls?since=0. See [simulator guide](docs/SIMULATOR.md) and [verification](docs/PHASE-2B-VERIFICATION.md).
-
-## Live delivery stream
-
-Run `npm ci` and `npm run db:migrate` through migration 006. With the seeded database and Redis running, start `npm start`, `npm run publisher` and `npm run simulator` in separate Node 24 terminals. Open `ws://localhost:3000/ws?matchId=demo&since=0` with a WebSocket client. For a fresh live view, use the REST snapshot's lastSeq as since. On reconnect, supply the last sequence applied by the client.
-
-Set both TEST_DATABASE_URL and TEST_REDIS_URL for the complete normal suite. Each integration run uses random database schemas and Redis channel prefixes. Run `npm run load:ws -- --clients=50 --duration=120` separately against the running services. See [realtime operations](docs/REALTIME.md) and [local verification](docs/PHASE-3-VERIFICATION.md).
-
-## Feature status
-
-| Feature | Status |
+| Command | Purpose |
 | --- | --- |
-| Health, Express app factory | Implemented |
-| SQL migrations, seed, local admin provisioning | Implemented |
-| Signup, login, current user, server role guard | Implemented |
-| In-memory scoring and match benchmark | Implemented |
-| Persistent simulation, REST recovery, scorecards and transactional outbox | Implemented |
-| Native WebSocket replay, Redis publisher and multi-instance delivery | Implemented locally |
-| Predictions, leaderboard, moderation, chat, commentary, summaries and Q&A | Implemented |
-| React match centre, offline scorecard, voice and Web Push | Implemented, browser support varies |
+| `npm test` | Run contract, integration and unit tests with Node's test runner. |
+| `npm run benchmark` | Load seeded squads, close the pool and simulate 10,000 matches in memory. No match results are persisted. |
+| `npm run load:ws -- --clients=50 --duration=60` | Test a running local feed and reconnect probe. The script needs access to the same PostgreSQL database to compare receipts against committed balls. |
 
-See [fan contracts and local checks](docs/FANS.md).
+### Recorded local results
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for boundaries and trade-offs, and [AGENTS.md](AGENTS.md) for the evaluator contract.
+On 26 December 2026, **30 tests passed with zero skips**. A 60-second run against one local API instance with the AI worker active produced the following results.
+
+| Measure | Observed |
+| --- | ---: |
+| WebSocket clients | 50 |
+| Delivery receipts | 1,200 / 1,200 |
+| Mean / p95 / maximum latency | 34.1 / 55 / 58 ms |
+| Receipts over one second | 0 |
+| Missing, duplicate or out-of-order deliveries | 0 |
+| Reconnect through catch-up | 24.9 ms |
+
+Latency runs from PostgreSQL insertion to client receipt. This test excludes public network latency and browser REST traffic. Chrome checks covered desktop and mobile layouts, signup, predictions, moderation, Q&A and an offline reload. Physical-device voice and push delivery and public deployment remain unverified.
+
+[Fan feature checks](docs/FANS.md) · [Two-hub verification](docs/PHASE-3-VERIFICATION.md) · [Engine benchmark](docs/ENGINE-BENCHMARK.md) · [Persistent simulation checks](docs/PHASE-2B-VERIFICATION.md)
+
+## Project map
+
+| Location | Responsibility |
+| --- | --- |
+| [client/](client/) | React, Vite, Tailwind, service worker and installable app manifest |
+| [server/src/auth/](server/src/auth/) | Signup, login, bearer tokens and role checks |
+| [server/src/db/](server/src/db/) | PostgreSQL migrations, seeds, pool and admin provisioning |
+| [server/src/engine/](server/src/engine/) | T20 outcomes, scoring and innings transitions |
+| [server/src/simulation/](server/src/simulation/) | Scheduler, delivery transaction, snapshots and scorecards |
+| [server/src/realtime/](server/src/realtime/) | Transactional outbox publisher, Redis notifications and native WebSocket hubs |
+| [server/src/fans/](server/src/fans/) | Predictions, settlement, leaderboard, chat, AI tasks and Web Push |
+| [tests/](tests/) and [benchmarks/](benchmarks/) | Automated checks and separate performance runs |
+
+**Prediction integrity** comes from a unique fan/over record and database locks shared with the delivery writer. Even a wide locks the window. The transaction completing the over awards points only to unsettled picks. The very first fixture initializes on its first delivery, so its opening over has no advance prediction window.
+
+**Scaling considerations** include per-socket memory, network bandwidth, simultaneous reconnect reads and repeated REST refreshes after fan notifications. At 100,000 fans, measure those costs, share cached snapshots and rankings across clients, and distribute connections across hosts. Current measurements establish local performance only.
+
+See the [architecture diagrams](ARCHITECTURE.md), [simulator guide](docs/SIMULATOR.md) and [evaluator contract](AGENTS.md).
 
 ## AI usage log
 
