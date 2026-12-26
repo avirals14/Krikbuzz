@@ -1,7 +1,7 @@
 import { Queue, Worker } from 'bullmq';
 import Redis from 'ioredis';
 import { createPool } from '../db/pool.js';
-import { choose } from './model.js';
+import { choose, warmModel } from './model.js';
 import { namespace } from '../realtime/redis.js';
 import { phrases } from './phrases.js';
 import { notify } from './push.js';
@@ -105,6 +105,7 @@ async function scan() {
   }
   if (!stopped) setTimeout(scan, 750);
 }
+warmModel();
 scan();
 async function stop() {
   stopped = true;

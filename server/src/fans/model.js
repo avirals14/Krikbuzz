@@ -28,6 +28,15 @@ async function load() {
   };
 }
 
+// API and worker are separate processes. Share each process's initial load
+// with the first request, without putting inference on the scoring path.
+export function warmModel() {
+  if (!process.env.AI_URL && process.env.LOCAL_MODEL) {
+    local ??= load();
+    local.catch(() => console.error('Local inference unavailable'));
+  }
+}
+
 // The model chooses an approved intent or sentence. Never display its raw output.
 export async function choose(db, task, instruction, choices, defaultIndex, data) {
   const prompt =

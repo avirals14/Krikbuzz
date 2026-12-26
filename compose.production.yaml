@@ -1,0 +1,39 @@
+# Overlay for a separate Compose project behind an HTTPS reverse proxy.
+services:
+  postgres:
+    ports: !reset []
+    restart: unless-stopped
+  redis:
+    ports: !reset []
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+  app:
+    build: .
+    init: true
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${PORT:-3000}:3000"
+    environment:
+      DATABASE_URL: postgresql://krikbuzz:${POSTGRES_PASSWORD:?Use a URL-safe password}@postgres:5432/krikbuzz
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      LOCAL_MODEL: /models/qwen.gguf
+      AI_URL: ${AI_URL:-}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_KEY: ${AI_KEY:-}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+    volumes:
+      - type: bind
+        source: ${LOCAL_MODEL:-./.tools/qwen.gguf}
+        target: /models/qwen.gguf
+        read_only: true
+        bind:
+          create_host_path: false
+    command: ["sh", "-ec", "node server/src/db/cli.js migrate && node server/src/db/cli.js seed && exec node server/src/live.js"]

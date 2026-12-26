@@ -1,4 +1,5 @@
 import { connection } from './realtime/redis.js';
+import { warmModel } from './fans/model.js';
 import { createAppServer } from './app.js';
 import { createPool } from './db/pool.js';
 
@@ -10,6 +11,7 @@ if (Buffer.byteLength(process.env.JWT_SECRET ?? '') < 32) {
 }
 const pool = createPool(process.env.DATABASE_URL);
 const redis=connection();
+warmModel();
 const server = createAppServer({ pool, redis, realtime:{subscriber:connection()} }).listen(port, () => console.log('Listening on port', port));
 async function shutdown() {
   server.hub.close();
