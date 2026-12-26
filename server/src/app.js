@@ -17,6 +17,17 @@ export function createApp({ pool = createPool(), jwtSecret = process.env.JWT_SEC
   });
   app.use(express.json({ limit: '16kb' }));
   app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
+  app.get('/api/ready', async (_req, res) => {
+    try {
+      const { rows: [demo] } = await pool.query(
+        "SELECT next_delivery_at > now() - interval '10 seconds' AS active FROM matches WHERE slug='demo'"
+      );
+      if (demo?.active && redis?.status === 'ready' && await redis.ping() === 'PONG') {
+        return res.json({ status: 'ready' });
+      }
+    } catch { /* Keep driver details private. */ }
+    res.status(503).json({ status: 'unavailable' });
+  });
   app.use('/api/matches', matchesRouter({ pool, jwtSecret }));
   app.use('/api/matches', fanRouter({pool,jwtSecret,redis}));
   app.use(express.static(fileURLToPath(new URL('../../client/dist/',import.meta.url))));

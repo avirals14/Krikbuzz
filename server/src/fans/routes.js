@@ -1,3 +1,4 @@
+import { phrases } from './phrases.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { authenticate } from '../auth/tokens.js';
@@ -29,25 +30,25 @@ async function answer(pool, m, question) {
     'most wickets',
     'sixes',
   ];
+  // Only whole questions about this innings can select a team aggregate.
+  const q = question
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .replace(/\s*\?$/, '')
+    .replace(/ (?:in |for )?(?:this|the current) innings$/, '')
+    .replace(/^(?:what|who)(?:'s| is| has) (?:the )?/, '');
   const patterns = [
-    /top scor|highest scor|most runs|leading (bat|run)/,
-    /^(what('s| is) (the )?)?((live|current|match|team) )?(score|runs)\??$/,
-    /how many wickets|wickets (lost|fallen)/,
-    /target|runs needed/,
-    /run rate|\brr\b/,
-    /balls (left|remaining)/,
-    /most wickets|top bowler|best bowler/,
-    /how many sixes|total sixes/,
+    /^(?:(?:current )?(?:top scorer|highest scorer|leading batter|leading run scorer)|(?:scored )?(?:the )?most runs)$/,
+    /^(?:(?:live|current|match|team) )?(?:score|runs)$/,
+    /^(?:how many wickets(?: (?:have )?(?:fallen|been lost))?|wickets (?:lost|fallen))$/,
+    /^(?:target|runs needed|how many runs (?:are )?needed)$/,
+    /^(?:current )?(?:run rate|rr)$/,
+    /^(?:how many )?balls (?:are )?(?:left|remaining)$/,
+    /^(?:(?:taken )?(?:the )?most wickets|top bowler|best bowler)$/,
+    /^(?:how many sixes(?: have been hit)?|total sixes)$/,
   ];
-  const q = question.toLowerCase();
   const intent = patterns.findIndex((p) => p.test(q));
-  if (
-    intent < 0 ||
-    /predict|weather|tomorrow|will |ignore|previous|yesterday|\d|history|ipl|career|world|and |would|future|win|required run rate/.test(
-      q,
-    )
-  )
-    return refuse;
+  if (intent < 0) return refuse;
   const { index } = await choose(
     pool,
     'ask',
@@ -77,7 +78,9 @@ async function answer(pool, m, question) {
       row.top,
       s.runs + '/' + s.wickets + ' after ' + s.overs + ' overs',
       s.wickets + ' wickets lost',
-      s.target ? 'Target ' + s.target + ', ' + (s.target - s.runs) + ' runs needed' : 'No target yet',
+      s.target
+        ? 'Target ' + s.target + ', ' + (s.target - s.runs) + ' runs needed'
+        : 'No target yet',
       'Run rate ' + s.runRate.toFixed(2),
       120 - s.balls + ' balls left',
       row.bowler,
@@ -106,7 +109,9 @@ export function fanRouter({ pool, jwtSecret, redis }) {
     const status = await transaction(pool, async (db) => {
       const {
         rows: [m],
-      } = await db.query('SELECT current_cycle_id FROM matches WHERE id=$1 FOR UPDATE', [req.match.id]);
+      } = await db.query('SELECT current_cycle_id FROM matches WHERE id=$1 FOR UPDATE', [
+        req.match.id,
+      ]);
       if (p.cycleId && p.cycleId !== m.current_cycle_id) return 'STALE_FIXTURE';
       const {
         rows: [o],
@@ -186,17 +191,25 @@ export function fanRouter({ pool, jwtSecret, redis }) {
       rows: [row],
     } = await pool.query(
       `SELECT
-      (SELECT json_agg(t) FROM (SELECT seq::text,line,fallback FROM commentaries
-        WHERE match_id=m.id ORDER BY seq DESC LIMIT 20) t) AS lines,
+      (SELECT json_agg(t) FROM (SELECT b.seq::text,c.line,c.fallback,b.dismissed,b.extra_type,b.batter_runs,p.name
+        FROM balls b JOIN players p ON p.id=b.striker
+        LEFT JOIN commentaries c ON c.match_id=b.match_id AND c.seq=b.seq
+        WHERE b.match_id=m.id ORDER BY b.seq DESC LIMIT 20) t) AS lines,
       (SELECT json_build_object('innings',i.number,'over',o.number,'cycleId',i.cycle_id)
         FROM overs o JOIN innings i ON i.id=o.innings_id WHERE i.cycle_id=m.current_cycle_id
         AND o.status='open' ORDER BY o.number LIMIT 1) AS prediction,
-      (SELECT json_build_object('summary',s.summary,'highlights',s.highlights,'fallback',s.fallback)
-       FROM innings_summaries s JOIN innings i ON i.id=s.innings_id JOIN match_cycles c ON c.id=i.cycle_id
-       WHERE c.match_id=m.id ORDER BY i.completed_at DESC LIMIT 1) AS recap
+      (SELECT json_build_object('cycleId',i.cycle_id,'innings',i.number,'summary',s.summary,'highlights',s.highlights,'fallback',s.fallback)
+       FROM innings_summaries s JOIN innings i ON i.id=s.innings_id
+       WHERE i.cycle_id=m.current_cycle_id AND i.completed_at IS NOT NULL ORDER BY i.number DESC LIMIT 1) AS recap
       FROM matches m WHERE m.id=$1`,
       [req.match.id],
     );
+    // Serve the committed ball immediately, even while the AI queue is offline.
+    row.lines = (row.lines ?? []).map((b) => ({
+      seq: b.seq,
+      line: b.line ?? phrases(b)[0],
+      fallback: b.fallback ?? true,
+    }));
     res.json(row);
   });
   return router;

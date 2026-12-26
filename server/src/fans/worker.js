@@ -3,28 +3,13 @@ import Redis from 'ioredis';
 import { createPool } from '../db/pool.js';
 import { choose } from './model.js';
 import { namespace } from '../realtime/redis.js';
+import { phrases } from './phrases.js';
 import { notify } from './push.js';
 
 const pool = createPool();
 const connection = new Redis(process.env.REDIS_URL, { maxRetriesPerRequest: null });
 const options = { connection, prefix: namespace + 'krikbuzz' };
 const queue = new Queue('commentary', options);
-
-function phrases(b) {
-  if (b.dismissed) return ['Wicket! ' + b.name + ' has to go.', 'Breakthrough for the bowling side.'];
-  if (b.extra_type === 'WD')
-    return ['Wide. An extra and another delivery to come.', 'Outside the mark, a wide.'];
-  if (b.extra_type === 'NB') return ['No-ball! Free hit coming up.', 'A no-ball adds an extra.'];
-  const who = b.name;
-  return {
-    0: ['Dot ball. No addition to the score.', who + ' gets no run here.'],
-    1: [who + ' picks up a single.', 'One run and a change of ends.'],
-    2: ['Two more for ' + who + '.', 'A pair of runs off the bat.'],
-    3: ['Three runs for ' + who + '.', 'They come back for three.'],
-    4: ['Four! ' + who + ' finds the boundary.', 'To the rope for four.'],
-    6: ['Six! ' + who + ' clears the rope.', 'Over the boundary for six!'],
-  }[b.batter_runs];
-}
 
 async function processJob({ data: { match, seq, innings, slug } }) {
   if (innings) {
@@ -102,7 +87,7 @@ async function scan() {
   try {
     const { rows } =
       await pool.query(`SELECT b.match_id AS match,b.seq,m.slug FROM balls b JOIN matches m ON b.match_id=m.id
-      LEFT JOIN commentaries c ON c.match_id=b.match_id AND c.seq=b.seq WHERE c.seq IS NULL ORDER BY b.created_at LIMIT 40`);
+      LEFT JOIN commentaries c ON c.match_id=b.match_id AND c.seq=b.seq WHERE c.seq IS NULL ORDER BY b.created_at DESC LIMIT 40`);
     const summaries =
       await pool.query(`SELECT i.id AS innings,m.slug FROM innings i JOIN match_cycles c ON c.id=i.cycle_id
       JOIN matches m ON m.id=c.match_id LEFT JOIN innings_summaries s ON s.innings_id=i.id
