@@ -1,3 +1,4 @@
+import { Archive, Scenario } from './Replay.jsx';
 import { Analytics } from './Analytics.jsx';
 import { useMatch } from './useMatch.js';
 import React, { useState, useEffect, useRef } from 'react';
@@ -162,6 +163,13 @@ function App() {
             <button
               className="nav-ask"
               onClick={() => {
+                const replay = document.querySelector(
+                  '.timeline input[aria-label="Replay question"]',
+                );
+                if (replay) {
+                  replay.focus();
+                  return;
+                }
                 nav('Match');
                 ask(Date.now());
               }}
@@ -345,7 +353,10 @@ function App() {
                         )}
                       </>
                     ) : tab === 'Analysis' ? (
-                      <Analytics key={m.cycleId} card={card} live={m} probability={probability} />
+                      <>
+                        <Analytics key={m.cycleId} card={card} live={m} probability={probability} />
+                        <Scenario key={m.cycleId + m.innings} />
+                      </>
                     ) : tab === 'Scorecard' ? (
                       cardError ? (
                         <p>Scorecard unavailable.</p>
@@ -431,14 +442,14 @@ function App() {
                       <p role="alert">Scorecard unavailable. Select a match to retry.</p>
                     )}
                     {past?.data && (
-                      <>
-                        <h2>
-                          {past.h.home} vs {past.h.away} ·{' '}
-                          {new Date(past.h.completedAt).toLocaleString()}
-                        </h2>
-                        <Card card={past.data} />
-                        <Analytics key={past.data.cycleId} card={past.data} />
-                      </>
+                      <Archive
+                        key={past.data.cycleId}
+                        past={past}
+                        back={() => {
+                          nav('Match');
+                          window.scrollTo(0, 0);
+                        }}
+                      />
                     )}
                   </>
                 )}
@@ -451,6 +462,11 @@ function App() {
         <button
           className="ask-dock"
           onClick={() => {
+            const replay = document.querySelector('.timeline input[aria-label="Replay question"]');
+            if (replay) {
+              replay.focus();
+              return;
+            }
             nav('Match');
             ask(Date.now());
           }}
