@@ -1,8 +1,33 @@
 # Krikbuzz Live
 
-A mobile-first T20 match centre with a continuously running **demo** match. Watch the score change ball by ball, predict the next over, follow the leaderboard, chat with fans and ask questions about the current innings.
+**[Open Krikbuzz](https://krikbuzz-aviral.malaysiawest.cloudapp.azure.com/) · [Watch the demo](https://krikbuzz-aviral.malaysiawest.cloudapp.azure.com/?match=demo#Match) · [Deployed source](https://github.com/avirals14/Krikbuzz/tree/2740d0c22ebdb411816154abd267afa66fcc46bb) · [Architecture](ARCHITECTURE.md)**
 
-[Local app](http://localhost:3000) · [First-time setup](#first-time-setup) · [API](#api) · [Tests and measurements](#tests-and-measurements) · [Architecture](ARCHITECTURE.md) · [Submission audit](docs/SUBMISSION.md) · [Deployment](docs/DEPLOYMENT.md)
+Krikbuzz is a mobile-first T20 match centre. Follow a delivery, predict the next over and ask “Who is the top scorer?” The scorecard, replay and answers all draw on the same PostgreSQL delivery history. The always-on `demo` uses simulated fixtures and illustrative players.
+
+## Quick tour and test logins
+
+1. **Guest** — Open the demo in a private window. Watch the score and commentary, then open **History** to replay a finished game. No login is required to watch or ask questions.
+2. **Fan** — Select **Sign in → New fan? Create an account**. Use a fresh email address, a display name and your own password (8 characters minimum, 72 UTF-8 bytes maximum). Sign back in with the same email and password. Each reviewer gets an independent prediction history.
+3. **Try a prediction** — Choose `0-5`, `6-10` or `11+` for the next open over. If the window has closed, wait for the next one. Check the leaderboard after settlement or post a message in fan chat.
+4. **Admin** — For a local test account, follow [Accounts and roles](#accounts-and-roles). Public registration always creates a fan. There is no shared admin password.
+
+## Feature status
+
+| Area | What to check in the deployed demo |
+| --- | --- |
+| M1 · Accounts | Bearer authentication and database-backed role checks. Only admins can simulate deliveries. |
+| M2 · Scoring | A delivery every 2.5 seconds under normal operation. Wides and no-balls advance the sequence. Six legal balls complete an over. |
+| M3 · Realtime | Native WebSocket delivery. Reconnect with the last applied `seq` to replay missed balls in order. |
+| M4 · Predictions | One pick per fan per over. The first delivery locks picks, including a wide or no-ball. Exact, adjacent and other picks earn 10, 3 and 0 points. |
+| M5 · Fan chat | Five attempts per ten seconds per user. Abuse returns 422, throttling 429 and unavailable moderation 503. |
+| M6 · AI | Asynchronous commentary with a factual fallback. Ask the Match uses stored figures and declines unsupported questions. |
+| M7 · Interface | Mobile match list, scorebook, commentary, analysis, keyboard controls and connection feedback. |
+| Scaling and summaries | Redis fan-out tested locally across two hubs. Innings recaps include up to three highlights. |
+| Browser extras | Offline scorecard after an online visit. Voice requires browser support and permission. Wicket notifications also require configured Web Push keys. |
+
+**Deployment check, 27 December 2026.** The [version endpoint](https://krikbuzz-aviral.malaysiawest.cloudapp.azure.com/api/version) and page both reported `2740d0c`. [Readiness](https://krikbuzz-aviral.malaysiawest.cloudapp.azure.com/api/ready) returned `ready` and the public demo advanced from sequence 6848 to 6850. The load measurements below were taken locally.
+
+[Setup](#first-time-setup) · [Environment](.env.example) · [API contract](#api) · [Tests](#tests-and-measurements) · [AI usage log](#ai-usage-log) · [Deployment guide](docs/DEPLOYMENT.md)
 
 ## Advanced match centre
 
@@ -205,7 +230,7 @@ See the [architecture diagrams](ARCHITECTURE.md), [simulator guide](docs/SIMULAT
 - 23 December 2026 — Codex implemented deterministic T20 scoring, weighted draws, fixture adaptation, regression tests and the separate benchmark.
 - 23 December 2026 — Codex added persistent scoring, scheduling, REST APIs, failure tests and local benchmarks. Results and limitations are in the Phase 2B verification report.
 - 23 December 2026 — Codex implemented public WebSocket delivery, Redis publication, recovery tests, load measurement and the original no-ball regression. Local results are recorded in the Phase 3 report.
-- 26 December 2026 — Codex added prediction settlement, moderated chat, constrained Qwen inference, AI worker, the React match centre and browser features. Local tests used disposable schemas and the default demo. No hosted deployment was performed.
+- 26 December 2026 — Codex added prediction settlement, moderated chat, constrained Qwen inference, AI worker, the React match centre and browser features. Local tests used disposable schemas and the default demo. This run covered the local stack.
 - 26 December 2026 — Codex stabilized commentary, recaps, question scope and prediction startup, added Chrome and database regressions, and prepared local container deployment checks.
 
 - 27 December 2026 — Codex implemented and tested the advanced branch. The [verification log](docs/ADVANCED-ROADMAP.md) tracks changes, local measurements and limitations.
@@ -213,6 +238,8 @@ See the [architecture diagrams](ARCHITECTURE.md), [simulator guide](docs/SIMULAT
 - 27 December 2026 — Codex redesigned the React client around an illustrated pavilion scoreboard, match-day navigation, win estimates and scorebook tables. The preview used simulated data in headless Chromium. No API or setup changes.
 
 - 27 December 2026 — Codex added Matchday, match switching, historical commentary and browser checks. The design walkthrough used sample data. Run the database-backed browser suite against the full stack before deploying.
+
+- 27 December 2026 — Codex assisted with the Azure rollout, checked the public build and demo sequence, and revised the setup and reviewer guide.
 
 ## Matchday
 
