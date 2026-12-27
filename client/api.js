@@ -8,7 +8,7 @@ export const saved = () => {
 };
 const errors = {
   401: 'Please sign in again.',
-  403: 'Only fans can predict.',
+  403: 'Your account cannot perform this action.',
   409: 'This over has locked or you already predicted.',
   422: 'That message was blocked. Keep it respectful.',
   429: 'Five messages in ten seconds. Try again shortly.',

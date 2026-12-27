@@ -76,7 +76,7 @@ function LiveTicket({ m, Flag, status }) {
   return (
     <a className="feature" href={link(m.id)}>
       <div className="cap">
-        <span className="signal" data-live={status === "Live"}>● {status}</span> T20 <i /> {m.innings === 1 ? '1st' : '2nd'}{' '}
+        <span className="signal" data-live={status === "Live"}>● {status}</span> {m.id==="demo"?"Demo · ":""}T20 <i /> {m.innings === 1 ? '1st' : '2nd'}{' '}
         innings
       </div>
       <div className="cover-teams">
@@ -248,7 +248,7 @@ export function Board({ m, card, status, probability, history, historyError, Fla
         <div className="switch">
           {['All', 'Live', 'Results'].map((x) => (
             <button key={x} aria-pressed={filter === x} onClick={() => choose(x)}>
-              {x}
+              {x==='Live'?'In play':x}
             </button>
           ))}
         </div>

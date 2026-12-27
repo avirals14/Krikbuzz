@@ -29,11 +29,21 @@ Krikbuzz is a mobile-first T20 match centre. Follow a delivery, predict the next
 
 [Setup](#first-time-setup) · [Environment](.env.example) · [API contract](#api) · [Tests](#tests-and-measurements) · [AI usage log](#ai-usage-log) · [Deployment guide](docs/DEPLOYMENT.md)
 
+## Live cricket and admin controls in this branch
+
+The **Matches** tab retains the always-on demo. **Live** opens a separate SportScore fixture list. Select a fixture to see innings totals, run rates, score changes, chat, a fixture leaderboard and questions about the published score or status. The provider may have no fixtures. Its availability does not control the simulator.
+
+Set `SPORTSCORE_API_KEY` privately on the server for authenticated requests. A blank value uses public access where available. Restart the app after configuring it. The client only requests `GET /api/live/cricket`, `GET /api/live/:fixture/room` and `POST /api/live/:fixture/{ask,chat,picks}`. Never put provider credentials in Vite variables.
+
+The feed is cached for 60 seconds. Real picks predict **runs added by the next refresh** because snapshots can skip deliveries. The server opens a 20-second window on eligible innings snapshots. Unchanged, stale, corrected and interrupted rounds earn no points. Demo picks still use complete overs. Live chat polls the room, and score questions use deterministic snapshot fields. No synthetic balls or player statistics are added to real matches.
+
+Sign in as a locally provisioned admin and choose **Profile → Admin controls** to advance a simulated match or create an isolated sandbox. No admin action changes SportScore data.
+
 ## Advanced match centre
 
 Open **Analysis** for phase splits, partnerships and seeded win estimates. In **History**, select a finished fixture and choose **Replay match** to step through deliveries or ask a question at the playback cursor. Professional commentary uses model-selected wording. Analytical and enthusiastic modes reuse the same stored facts. The fallback appears while the worker runs.
 
-Sign up with a fresh address to predict, react or vote. **Profile** shows private prediction results and alert preferences. Admin accounts see **Match operations** there. Choose two teams and edit the batting orders before creating a sandbox. Each click advances that sandbox by one delivery. The regular scheduler only runs demo.
+Sign up with a fresh address to predict, react or vote. **Profile** shows private prediction results and alert preferences. Admins reach match operations via **Admin controls**. Choose two teams and edit the batting orders before creating a sandbox. Each click advances that sandbox by one delivery. The regular scheduler only runs demo.
 
 See the [advanced verification log](docs/ADVANCED-ROADMAP.md), [analytics](docs/ANALYTICS.md), [probability model](docs/PROBABILITY.md) and [analyst limits](docs/ANALYST.md).
 
@@ -240,6 +250,8 @@ See the [architecture diagrams](ARCHITECTURE.md), [simulator guide](docs/SIMULAT
 - 27 December 2026 — Codex added Matchday, match switching, historical commentary and browser checks. The design walkthrough used sample data. Run the database-backed browser suite against the full stack before deploying.
 
 - 27 December 2026 — Codex assisted with the Azure rollout, checked the public build and demo sequence, and revised the setup and reviewer guide.
+
+- 27 December 2026 — Codex integrated the admin controls and SportScore rooms with Matchday. Seven focused tests passed. An isolated PostgreSQL and Chromium check exercised the real feed, administrator access and prediction settlement. This is a local result.
 
 ## Matchday
 

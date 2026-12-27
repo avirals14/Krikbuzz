@@ -1,4 +1,6 @@
 import './type.css';
+import { LiveCricket, AdminPage } from './Extras.jsx';
+import { Operations } from './Operations.jsx';
 import { CommentaryStyle, Picker } from './CommentaryStyle.jsx';
 import { Board } from './Board.jsx';
 import { Community, Rankings } from './Community.jsx';
@@ -8,7 +10,7 @@ import { useMatch } from './useMatch.js';
 import React, { useState, useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-  House,
+  House, Activity,
   History,
   Trophy,
   Bell,
@@ -54,7 +56,7 @@ function Chip({ b }) {
 }
 function currentPage() {
   const path = location.hash.slice(1).split('/')[0];
-  return ['Match', 'History', 'Leaderboard', 'Profile'].includes(path) ? path : 'Matches';
+  return ['Match', 'History', 'Leaderboard', 'Profile','Admin','Live'].includes(path) ? path : 'Matches';
 }
 function nav(name) {
   location.hash = name;
@@ -64,6 +66,7 @@ function TeamName({ name }) {
   return <span className="team-name"><Flag team={name} />{name}</span>;
 }
 function App() {
+  const [page, setPage] = useState(currentPage);
   const [mode, changeMode] = useState(localStorage.commentaryMode || 'professional');
   const [dark, theme] = useState(
     () =>
@@ -93,7 +96,7 @@ function App() {
     boardError,
     historyError,
     uError,
-  } = useMatch(api);
+  } = useMatch(api, page !== 'Live');
   const card = latestCard?.cycleId === m?.cycleId ? latestCard : null;
   const recap = u?.recap?.cycleId === m?.cycleId ? u?.recap : null;
   const selected = useRef(null);
@@ -124,7 +127,7 @@ function App() {
   }
   const [fan, setFan] = useState(saved),
     [modal, show] = useState(false),
-    [page, setPage] = useState(currentPage),
+
     [tab, select] = useState('Live feed'),
     [past, view] = useState(null),
     [alert, setAlert] = useState(localStorage.alerts === 'on');
@@ -190,13 +193,14 @@ function App() {
           <nav>
             {[
               ['Matches', House],
-              ['Leaderboard', Trophy],
-              ['History', History],
+              ['Live', Activity],
+              ...page === 'Live' ? [] : [['Leaderboard', Trophy],
+              ['History', History]],
               ['Profile', UserRound],
             ].map(([name, I]) => (
               <button
                 key={name}
-                aria-pressed={name === page || (name === 'Matches' && page === 'Match')}
+                aria-pressed={name === page || (name === 'Matches' && ['Match','Matches'].includes(page))}
                 onClick={() => {
                   nav(name);
                   window.scrollTo(0, 0);
@@ -207,8 +211,8 @@ function App() {
                 {name}
               </button>
             ))}
-            <button
-              className="nav-ask"
+            {page!=='Live' && <button
+              className="nav-ask" 
               onClick={() => {
                 const replay = document.querySelector(
                   '.timeline input[aria-label="Replay question"]',
@@ -223,7 +227,7 @@ function App() {
             >
               <MessageCircleQuestion />
               Ask AI
-            </button>
+            </button>}
           </nav>
           <button
             className="icon"
@@ -232,15 +236,15 @@ function App() {
           >
             {dark ? <Sun /> : <Moon />}
           </button>
-          <button
+          {page!=='Live' && <button
             className="icon"
-            aria-label="Wicket alerts"
+            aria-label="Wicket alerts" 
             title="Wicket alerts"
             aria-pressed={alert}
             onClick={() => notify()}
           >
             <Bell />
-          </button>
+          </button>}
           <button
             className={fan ? "icon account" : "login"}
             aria-label={fan ? "Open profile" : "Sign in"}
@@ -257,7 +261,16 @@ function App() {
       </header>
       {m && <CompactScore match={m} status={status} team={team.name} page={page} />}
       <main className="wrap" data-page={page}>
-        {page === 'Matches' ? (
+        {page==='Live' ? <LiveCricket fan={fan} login={()=>show(true)} /> : page==='Admin' ? (
+          <div className="ops">
+            <button className="back-link" onClick={()=>nav('Matches')}>← Demo</button>
+            {fan?.user.role==='admin' ? <>
+              {m ? <AdminPage key={m.id} match={m}/> : <p>Waiting for the selected simulator…</p>}
+              <div className="box"><Operations/></div>
+            </> : <section className="box"><h2>Administrator access required</h2>
+            {!fan && <button className="primary" onClick={()=>show(true)}>Sign in</button>}</section>}
+          </div>
+        ) : page === 'Matches' ? (
           <Board
             {...{ m, card, status, probability, history, historyError, Flag }}
             open={(h) => nav('History/' + h.cycleId)}

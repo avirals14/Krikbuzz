@@ -169,7 +169,7 @@ export function Prediction({ p, fan, login, match }) {
     </section>
   );
 }
-export function Talk({ chat, fan, login, failed, scope, jump }) {
+export function Talk({ chat, fan, login, failed, scope, jump, livePath }) {
   const [ask, mode] = useState(false),
     [msg, type] = useState(''),
     [reply, answer] = useState(''),
@@ -222,7 +222,7 @@ export function Talk({ chat, fan, login, failed, scope, jump }) {
     wait(true);
     try {
       const r = await api(
-        ask ? '/ask' : '/chat',
+        (livePath || '') + (ask ? '/ask' : '/chat'),
         ask ? { question: text, context: context.current } : { text: msg },
         request.signal,
       );
@@ -265,8 +265,8 @@ export function Talk({ chat, fan, login, failed, scope, jump }) {
       </div>
       {ask ? (
         <div className="ask">
-          <p>Ask about this innings</p>
-          {['Who is the top scorer?', 'How many sixes?', 'What is the run rate?'].map((x) => (
+          <p>{livePath?'Ask about the latest SportScore snapshot':'Ask about this innings'}</p>
+          {(livePath?['What is the score?', 'Match status', 'What is the run rate?']:['Who is the top scorer?', 'How many sixes?', 'What is the run rate?']).map((x) => (
             <button key={x} disabled={busy} onClick={() => send(x)}>
               {x} <ArrowUpRight size={14} />
             </button>
