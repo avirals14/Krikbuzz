@@ -6,9 +6,15 @@ import express from 'express';
 import { createServer } from 'node:http';
 import { createAuthRouter } from './auth/routes.js';
 import { createPool } from './db/pool.js';
+import { sportScoreRouter } from './integrations/sportscore.js';
 
 // Dependencies can be supplied by tests or by another process hosting the app.
-export function createApp({ pool = createPool(), jwtSecret = process.env.JWT_SECRET, redis } = {}) {
+export function createApp({
+  pool = createPool(),
+  jwtSecret = process.env.JWT_SECRET,
+  redis,
+  sportscore,
+} = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.use((req, res, next) => {
@@ -17,6 +23,7 @@ export function createApp({ pool = createPool(), jwtSecret = process.env.JWT_SEC
   });
   app.use(express.json({ limit: '16kb' }));
   app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
+  app.use('/api/live', sportScoreRouter(sportscore));
   app.get('/api/ready', async (_req, res) => {
     try {
       const { rows: [demo] } = await pool.query(

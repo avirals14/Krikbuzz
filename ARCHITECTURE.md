@@ -11,6 +11,8 @@ flowchart TD
   C[React client] --> E[Express app]
   E --> A[Auth routes and role guard]
   E --> MAPI[Match reads and admin simulation]
+  E --> Live[SportScore live cricket proxy]
+  Live --> SportScore[SportScore API]
   MAPI --> P
   MAPI --> Write[Delivery transaction]
   Scheduler[Simulator process] --> Write
@@ -96,6 +98,8 @@ flowchart TD
 ```
 
 Prediction settlement runs inside the delivery transaction. The worker scans for missing commentary and summaries, schedules deterministic BullMQ job IDs and writes unique results. This lets Redis loss recover from PostgreSQL. Index or replace the scan with a durable cursor as history grows. See [fan contracts](docs/FANS.md). Consumers must deduplicate events and reconcile gaps against PostgreSQL. AI work runs outside scoring; numerical answers use stored data. Two hubs on one VM share a host failure risk. Benchmark memory, event loop lag, bandwidth and reconnect load before choosing a scale strategy.
+
+The optional SportScore integration is a separate read-only snapshot path. Express sends the API key from `SPORTSCORE_API_KEY` (when configured), caches successful responses for 60 seconds, and exposes only validated match fields to the client. SportScore updates the live list about once per minute and does not provide a complete ball-by-ball stream, so the integration does not write simulator tables, feed WebSockets, predictions or scorecards. The UI displays the required visible attribution link on the screen that renders provider data.
 
 ## Submission safeguards
 

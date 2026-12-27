@@ -51,6 +51,7 @@ Edit `.env` before the first database startup. See [.env.example](.env.example) 
 | `PORT` | Defaults to `3000`. Adjust browser and API URLs if changed. |
 | `PG_PORT`, `REDIS_PORT` | Default to `5432` and `6379`. If occupied, change the ports and update `DATABASE_URL` and `REDIS_URL` to match. |
 | `LOCAL_MODEL` | Keep `.tools/qwen.gguf` for local CPU inference. See [AI and browser features](#ai-and-browser-features) for hosted inference. |
+| `SPORTSCORE_API_KEY` | Optional key for the [SportScore cricket API](https://sportscore.com/developers/cricket-api/). Keep it private; anonymous access is also supported. |
 
 ```sh
 node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
@@ -95,6 +96,7 @@ Use JSON request bodies. For protected routes send `Authorization: Bearer <token
 | `GET /api/matches/:id/scorecard` | Public | Batting and bowling figures |
 | `GET /api/matches/:id/history` | Public | Match history |
 | `GET /api/matches/:id/updates` | Public | Prediction window, commentary and latest recap |
+| `GET /api/live/cricket` | Public | Current SportScore cricket matches; cached for 60 seconds |
 | `POST /api/matches/:id/predictions` | Fan | `{innings,over,bucket}` with optional `cycleId`. Duplicate or closed picks return 409. |
 | `GET /api/matches/:id/leaderboard` | Public | Top 100 fans by settled points across match cycles |
 | `GET /api/matches/:id/chat` | Public | Recent approved messages |
@@ -119,6 +121,7 @@ The web client adds `fans=1` to receive notifications to refresh chat and fan da
 - **Hosted inference** takes precedence when configured. Set `AI_URL` to the full OpenAI-compatible chat completions endpoint, plus `AI_MODEL` and `AI_KEY`. This sends task inputs to that provider. If inference fails, commentary uses templates, supported questions can use SQL and chat submissions are blocked. The `ai_usage_logs` table records model, latency, available token counts and fallback status.
 - **Offline scorecard** requires a prior online visit. Cached scores may be stale until reconnection. Voice questions depend on browser speech recognition and microphone permission.
 - **Wicket alerts** require notification permission and Web Push support. Generate a key pair with the command below. Store the keys privately as `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`, set `VAPID_SUBJECT` to a contact URL and restart. Use localhost or HTTPS for browser features.
+- **Live cricket** shows SportScore's live fixture scores in a separate view. Its API refreshes about every 60 seconds; this snapshot feed does not replace the simulator's ordered ball stream, predictions or scorecard. The visible SportScore attribution link is required by its free API terms. Configure the optional `SPORTSCORE_API_KEY` in `.env`; the key stays on the server and anonymous requests work too.
 
 ```sh
 node -e "console.log(require('web-push').generateVAPIDKeys())"
@@ -186,3 +189,4 @@ See the [architecture diagrams](ARCHITECTURE.md), [simulator guide](docs/SIMULAT
 - 23 December 2026 — Codex implemented public WebSocket delivery, Redis publication, recovery tests, load measurement and the original no-ball regression. Local results are recorded in the Phase 3 report.
 - 26 December 2026 — Codex added prediction settlement, moderated chat, constrained Qwen inference, AI worker, the React match centre and browser features. Local tests used disposable schemas and the default demo. No hosted deployment was performed.
 - 26 December 2026 — Codex stabilized commentary, recaps, question scope and prediction startup, added Chrome and database regressions, and prepared local container deployment checks.
+- 27 December 2026 — Added the read-only SportScore live-cricket view and a cached server-side API adapter. The demo simulator and its ball-by-ball contract remain unchanged.
