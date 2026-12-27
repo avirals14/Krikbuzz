@@ -195,7 +195,6 @@ nav button:not(.nav-ask) svg {
   border-radius: 50%;
 }
 .icon:hover,
-.row:hover,
 .forecast:hover {
   background: var(--soft);
 }
