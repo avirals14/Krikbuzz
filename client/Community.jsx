@@ -120,7 +120,7 @@ export function Rankings({ board, failed }) {
   }, [list, scope]);
   return (
     <>
-      <div className="plot-controls">
+      <div className="view-strip" role="group" aria-label="Ranking period">
         {[
           ['lifetime', 'Lifetime'],
           ['daily', 'Today · UTC'],

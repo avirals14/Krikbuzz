@@ -22,7 +22,7 @@ function Series({ a }) {
       .join(' ');
   return (
     <figure>
-      <div className="plot-controls">
+      <div className="view-strip" role="group" aria-label="Chart type">
         {['Manhattan', 'Worm', 'Run rates'].map((m) => (
           <button key={m} aria-pressed={mode === m} onClick={() => select(m)}>
             {m}
@@ -287,7 +287,7 @@ export function Analytics({ card, live, probability: p }) {
           )}
         </div>
       )}
-      <div className="plot-controls">
+      <div className="view-strip" role="group" aria-label="Analysis innings">
         {card.innings.map((i) => (
           <button
             key={i.innings}

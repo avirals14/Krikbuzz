@@ -271,8 +271,7 @@ dialog p {
 .link,
 .more {
   color: var(--blue);
-  text-decoration: underline;
-  text-underline-offset: 4px;
+  text-decoration: none;
 }
 .row,
 article {
@@ -605,10 +604,6 @@ dialog p[role='alert'] {
 }
 #archive-detail:focus {
   outline: none;
-}
-#archive-detail .plot-controls:first-of-type button:first-child {
-  background: var(--action);
-  color: white;
 }
 @media (max-width: 540px) {
   .row span {

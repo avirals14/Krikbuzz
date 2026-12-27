@@ -797,3 +797,83 @@ button.login,
     font-size: 18px;
   }
 }
+
+/* The field and search icon share one focus boundary. */
+.lookup input:focus { outline: none; box-shadow: none; }
+.lookup:focus-within {
+  border-color: var(--blue);
+  color: var(--blue);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--blue) 12%, transparent);
+}
+.lookup input { color: var(--ink); background: transparent; }
+.view-strip {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  border-bottom: var(--rule);
+  margin: 12px 0 18px;
+}
+.view-strip button {
+  min-width: 0;
+  color: var(--muted);
+  min-height: 44px;
+  font-size: 13px;
+  border-bottom: 2px solid transparent;
+}
+.view-strip button[aria-pressed=true] {
+  color: var(--ink);
+  font-weight: 800;
+  border-color: var(--accent);
+}
+.archive-views {
+  margin: 4px 0 0;
+  background: var(--soft);
+  border-radius: 8px 8px 0 0;
+}
+.archive-views button { min-height: 49px; }
+.archive-views button[aria-pressed=true] { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.replay-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.replay-tools svg { color: var(--blue); }
+.transport { justify-content: center; gap: clamp(8px,4vw,36px); }
+.replay-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--soft);
+  border-radius: 10px;
+}
+.replay-settings details { flex: 1 1 170px; border: none; }
+.replay-settings details[open] { flex-basis: 100%; }
+.replay-settings summary { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.replay-settings summary::-webkit-details-marker { display: none; }
+.replay-settings details[open] summary svg { rotate: 180deg; }
+.speed { flex: 1 1 168px; max-width: 244px; margin: 0; }
+.over-grid {
+  display: grid;
+  grid-template-columns: repeat(10,minmax(0,1fr));
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.over-grid b { grid-column: 1 / -1; font-size: 12px; color: var(--muted); }
+.over-grid button { background: var(--surface); border-radius: 50px; min-height: 38px; }
+.over-grid button[aria-pressed=true] { background: var(--action); color:white; }
+@media(max-width: 600px) {
+  .over-grid { grid-template-columns: repeat(5,minmax(0,1fr)); }
+  .speed { max-width: none; }
+  .view-strip button, .replay-tools button { font-size: 12px; gap: 4px; }
+}
+@media(max-width: 360px) {
+  .view-strip button { font-size: 11px; }
+  .transport svg { display: none; }
+}

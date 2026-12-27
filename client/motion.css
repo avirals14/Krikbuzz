@@ -84,11 +84,13 @@
   /* Keep the bottom marker exclusive to the selected section. */
   :is(nav, .tabs) button:enabled:hover:not([aria-pressed="true"]),
   .brand:hover:enabled,
+  :is(.back-link,.older,.player-name,.view-strip button:not([aria-pressed=true]),.replay-tools button):enabled:hover,
   summary:hover {
     color: var(--blue);
   }
-  a[href]:hover,
-  button:enabled:hover:not(:where(nav button, .tabs button, .switch button, .brand)) {
+  :is(.link,.more):hover { color: var(--ink); }
+  a[href]:hover:not(.link),
+  button:enabled:hover:not(:where(nav button, .tabs button, .switch button, .brand, .back-link, .older, .link, .more, .player-name, .view-strip button, .replay-tools button)) {
     box-shadow: inset 0 0 0 1px rgb(255 82 51 / .45),
       inset 0 0 0 100vmax rgb(255 82 51 / .09);
   }

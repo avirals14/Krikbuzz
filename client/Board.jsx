@@ -357,7 +357,7 @@ export function Commentary({ cycleId }) {
   const lines = rows.filter((x) => x.innings === part);
   return (
     <div className="archive-lines">
-      <div className="plot-controls">
+      <div className="view-strip" role="group" aria-label="Commentary innings">
         {[1, 2].map((i) => (
           <button key={i} aria-pressed={i === part} onClick={() => select(i)}>
             Innings {i}

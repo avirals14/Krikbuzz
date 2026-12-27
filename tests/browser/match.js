@@ -149,6 +149,12 @@ test('Chrome: reset answers across real transitions, recover history, cache scor
   await page.locator('button.row').first().click();
   await page.waitForSelector('table');
   assert.equal(await page.locator('.card > table').count(), 4);
+  await click('Analysis');
+  await page.locator('#archive-detail .plot').waitFor();
+  await click('Worm');
+  for (const strip of await page.locator('#archive-detail .view-strip').all()) {
+    assert.equal(await strip.locator('[aria-pressed=true]').count(),1);
+  }
   await click('Commentary');
   await page.locator('.archive-lines article').first().waitFor();
   await click('Innings 2');
@@ -164,11 +170,12 @@ test('Chrome: reset answers across real transitions, recover history, cache scor
   await page.getByLabel('Replay question').fill('How many balls are left?');
   await click('Ask replay');
   await wait('Replay · 119 balls left');
-  await page.getByLabel('Playback speed').selectOption('10');
+  await click('10×');
   await click('Play');
   await wait('Replay · #2 ·');
   await click('Pause');
-  await page.getByLabel('Over', { exact: true }).selectOption('120');
+  await page.locator('.replay-settings summary').click();
+  await click('Innings 2 Over 1');
   await wait('Replay · #121 ·');
   await click('Return to live');
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));

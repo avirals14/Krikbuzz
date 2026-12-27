@@ -1,3 +1,4 @@
+import { Radio, Clapperboard, ChevronDown, Play, Pause, SkipBack, SkipForward } from 'lucide-react';
 import { Commentary } from './Board.jsx';
 import { ResultCard } from './Community.jsx';
 import React, { useState, useEffect } from 'react';
@@ -121,36 +122,32 @@ function FinalReport({ past }) {
   );
 }
 export function Archive({ past, back }) {
-  const [replay, start] = useState(false);
   const [section, switchTo] = useState('Scorecard');
+  const replay = section === 'Replay match';
   return (
     <>
       <h2>
         {past.h.home} vs {past.h.away} · {new Date(past.h.completedAt).toLocaleString()}
       </h2>
-      <div className="plot-controls">
-        {['Scorecard', 'Commentary', 'Analysis'].map((x) => (
-          <button
-            key={x}
-            aria-pressed={!replay && section === x}
-            onClick={() => {
-              start(false);
-              switchTo(x);
-            }}
-          >
-            {x}
-          </button>
-        ))}
-        <button
-          onClick={() => {
-            switchTo('Scorecard');
-            start(!replay);
-          }}
-        >
+      <div className="replay-tools">
+        <button onClick={() => switchTo(replay ? 'Scorecard' : 'Replay match')}>
+          <Clapperboard size={16} />
           {replay ? 'Full scorecard' : 'Replay match'}
         </button>
-        <button onClick={back}>Return to live</button>
+        <button onClick={back}>
+          <Radio size={16} />
+          Return to live
+        </button>
       </div>
+      {!replay && (
+        <div className="view-strip archive-views" role="group" aria-label="Match report">
+          {['Scorecard', 'Commentary', 'Analysis'].map((x) => (
+            <button key={x} aria-pressed={section === x} onClick={() => switchTo(x)}>
+              {x}
+            </button>
+          ))}
+        </div>
+      )}
       {replay ? (
         <Timeline fixture={past.h} />
       ) : section === 'Commentary' ? (
@@ -214,15 +211,6 @@ function Timeline({ fixture }) {
     seek(i);
   };
   const shortcut = (test) => balls.findIndex((x, i) => i > cursor && test(x));
-  const options = balls.flatMap((x, i) =>
-    x.ball === 1
-      ? [
-          <option key={x.seq} value={i}>
-            Innings {x.innings} · Over {x.over}
-          </option>,
-        ]
-      : [],
-  );
   return (
     <div className="timeline">
       <h3>
@@ -245,30 +233,64 @@ function Timeline({ fixture }) {
         value={cursor}
         onChange={(e) => jump(+e.target.value)}
       />
-      <div className="plot-controls">
+      <div className="replay-tools transport">
         <button disabled={!cursor} onClick={() => jump(cursor - 1)}>
+          <SkipBack size={15} />
           Previous
         </button>
         <button disabled={cursor === balls.length - 1} onClick={() => play(!playing)}>
+          {playing ? <Pause size={15} /> : <Play size={15} />}
           {playing ? 'Pause' : 'Play'}
         </button>
         <button disabled={cursor === balls.length - 1} onClick={() => jump(cursor + 1)}>
           Next
+          <SkipForward size={15} />
         </button>
-        <select aria-label="Playback speed" value={speed} onChange={(e) => change(+e.target.value)}>
-          {[1, 2, 5, 10].map((v) => (
-            <option key={v} value={v}>
-              {v}×
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Over"
-          value={cursor - b.ball + 1}
-          onChange={(e) => jump(+e.target.value)}
+      </div>
+      <div className="replay-settings">
+        <details
+          onToggle={(e) => {
+            if (e.currentTarget.open) play(false);
+          }}
         >
-          {options}
-        </select>
+          <summary>
+            Innings {b.innings} · Over {b.over}
+            <ChevronDown size={15} />
+          </summary>
+          {[1, 2].map((n) => (
+            <div key={n} className="over-grid" role="group" aria-label={'Innings ' + n}>
+              <b>Innings {n}</b>
+              {balls.map(
+                (x, i) =>
+                  x.innings === n &&
+                  x.ball === 1 && (
+                    <button
+                      key={x.seq}
+                      aria-label={'Innings ' + n + ' Over ' + x.over}
+                      aria-pressed={b.innings === n && b.over === x.over}
+                      onClick={(e) => {
+                        jump(i);
+                        const menu = e.currentTarget.closest('details');
+                        menu.open = false;
+                        menu.querySelector('summary').focus({ preventScroll: true });
+                      }}
+                    >
+                      {x.over}
+                    </button>
+                  ),
+              )}
+            </div>
+          ))}
+        </details>
+        <div className="view-strip speed" role="group" aria-label="Playback speed">
+          {[1, 2, 5, 10].map((v) => (
+            <button key={v} aria-pressed={speed === v} onClick={() => change(v)}>
+              {v}×
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="replay-tools">
         {[
           ['Next wicket', (x) => x.isWicket],
           ['Next boundary', (x) => x.runs >= 4],
