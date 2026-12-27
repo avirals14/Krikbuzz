@@ -15,6 +15,8 @@ import {
   X,
   UserRound,
   ArrowUpRight,
+  ShieldCheck,
+  Play,
 } from 'lucide-react';
 import './style.css';
 
@@ -73,6 +75,7 @@ async function api(path = '', body, signal) {
         INVALID_CREDENTIALS: 'Check your email and password.',
         INVALID_INPUT: 'Check the fields and try again.',
       }[code] ||
+        (r.status === 403 && path === '/simulate' ? 'Administrator access required.' : '') ||
         errors[r.status] ||
         'Could not load data. Please retry.',
     );
@@ -584,6 +587,58 @@ function LiveCricket() {
     </section>
   );
 }
+function AdminPage({ match }) {
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState(null);
+  async function advance() {
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const ball = await api('/simulate', {});
+      setFeedback({
+        text: `Delivery ${ball.seq} recorded · ${ball.score.runs}/${ball.score.wickets}`,
+        error: false,
+      });
+    } catch (error) {
+      setFeedback({ text: error.message, error: true });
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="box admin-page">
+      <h2>
+        <ShieldCheck /> Admin controls
+      </h2>
+      <p>Advance the demo match by one delivery using the normal simulator engine.</p>
+      <div className="admin-stats">
+        <div>
+          <small>Current score</small>
+          <strong>
+            {match.score.runs}/{match.score.wickets}
+          </strong>
+        </div>
+        <div>
+          <small>Innings and over</small>
+          <strong>
+            {match.innings} · {match.overs} overs
+          </strong>
+        </div>
+        <div>
+          <small>Delivery sequence</small>
+          <strong>{match.lastSeq}</strong>
+        </div>
+      </div>
+      <button className="primary admin-action" onClick={advance} disabled={busy}>
+        <Play />
+        {busy ? 'Advancing…' : 'Advance one delivery'}
+      </button>
+      {feedback && (
+        <p role={feedback.error ? 'alert' : 'status'}>{feedback.text}</p>
+      )}
+    </section>
+  );
+}
 function App() {
   const {
     m,
@@ -672,6 +727,7 @@ function App() {
               ['Live cricket', Activity],
               ['Leaderboard', Trophy],
               ['History', History],
+              ...(fan?.user.role === 'admin' ? [['Admin', ShieldCheck]] : []),
             ].map(([name, I]) => (
               <button
                 key={name}
@@ -702,6 +758,7 @@ function App() {
               if (confirm('Sign out?')) {
                 localStorage.removeItem('fan');
                 setFan(null);
+                nav('Match');
               }
             }}
           >
@@ -873,6 +930,14 @@ function App() {
               </div>
             ) : page === 'Live cricket' ? (
               <LiveCricket />
+            ) : page === 'Admin' ? (
+              fan?.user.role === 'admin' ? (
+                <AdminPage match={m} />
+              ) : (
+                <section className="box" role="alert">
+                  Administrator access required.
+                </section>
+              )
             ) : (
               <section className="box">
                 {page === 'Leaderboard' ? (

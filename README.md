@@ -20,6 +20,7 @@ Open **[localhost:3000](http://localhost:3000)**. The build step is only needed 
 - **Ask** “Who is the top scorer?” or “How many balls are left?” Answers use the current innings.
 - **Play** by selecting **Sign in → Create an account**. Choose `0-5`, `6-10` or `11+` before the first delivery of an over. An exact pick earns 10 points, an adjacent pick earns 3 and the remaining pick earns 0.
 - **Chat** with other fans. Only approved messages appear. Each user gets five attempts per ten seconds, including rejected messages.
+- **Admin controls** are available to admins only. The Admin page displays the demo state and can advance one delivery using the same simulator engine.
 
 Stop the live processes with Ctrl+C. Run `docker compose down` to stop the database and Redis while retaining their named volumes.
 
@@ -79,6 +80,8 @@ Check [readiness](http://localhost:3000/api/ready) for the scheduler and Redis. 
 There are no shared test credentials. Signup always creates a fan. Passwords require at least eight characters and at most 72 UTF-8 bytes. Tokens expire after one hour. The server loads the current role from PostgreSQL for each authenticated request.
 
 To create a local admin, set `ADMIN_EMAIL`, `ADMIN_NAME` and `ADMIN_PASSWORD` in the private environment, run `npm run admin:create`, then remove those values. Use a separate email. The command leaves an existing admin unchanged and never promotes a fan.
+
+After signing in, admins see an **Admin** page. Its **Advance one delivery** control uses the existing protected simulation endpoint; the continuous scheduler remains enabled.
 
 ## API
 

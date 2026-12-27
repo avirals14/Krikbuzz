@@ -29,6 +29,8 @@ flowchart TD
 
 The application factory accepts a pool and JWT secret for testing. Signup validates and normalizes input, hashes the password with bcrypt, and inserts a fan using a parameterized query. The unique email constraint resolves concurrent signups. Login checks the stored hash and issues an HS256 token with issuer, audience, subject and one hour expiry. The guard verifies the token and loads the current user and role from PostgreSQL. Public responses omit hashes.
 
+The client exposes an Admin page only when the signed-in user has the admin role. Its single-delivery control calls the existing admin-protected simulation route; the server checks the current database role and advances through the same transactional engine as the scheduler.
+
 ### Data model
 
 ```mermaid
