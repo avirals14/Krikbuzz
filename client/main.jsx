@@ -45,8 +45,8 @@ const countries = {
   'Sri Lanka': 'lk',
 };
 function Flag({ team }) {
-  const src = flags['../node_modules/flag-icons/flags/4x3/' + countries[team] + '.svg'];
-  return src ? <img className="flag" alt="" src={src} /> : <span className="wi">WI</span>;
+  const src = team === 'West Indies' ? '/west-indies.svg' : flags['../node_modules/flag-icons/flags/4x3/' + countries[team] + '.svg'];
+  return src ? <img className="flag" alt="" src={src} /> : null;
 }
 const mark = (b) => (b.isWicket ? 'W' : b.extraType || b.runs);
 function Chip({ b }) {

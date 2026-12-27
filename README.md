@@ -219,3 +219,5 @@ See the [architecture diagrams](ARCHITECTURE.md), [simulator guide](docs/SIMULAT
 Open / for the match list. Select a fixture to open /?match=SLUG#Match. The selected stream (demo by default) uses the rich socket. Other score snapshots refresh every 15 seconds. Admin sandboxes are labelled separately. Search filters loaded team names. Older matches extends the results list. The History tab lists the selected stream's ten latest games.
 
 A completed game links to /?match=SLUG#History/CYCLE_UUID. GET /api/matches/:id/history includes innings scores and accepts scope=all for the combined results list. GET /api/matches/:id/commentary?cycleId=UUID returns ordered deliveries from that stream and cycle with stored commentary or a factual fallback. Offline scorecards remain scoped to demo. Manrope and Barlow Condensed are bundled under the included OFL licenses. No new environment variables or migrations are required.
+
+The West Indies team uses the [traditional cricket flag](https://commons.wikimedia.org/wiki/File:WestIndiesCricketFlagPre1999.svg) from Wikimedia Commons (public domain).

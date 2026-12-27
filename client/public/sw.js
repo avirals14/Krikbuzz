@@ -21,6 +21,7 @@ self.addEventListener('install', (e) =>
       await cache.addAll([
         '/ball.svg',
         '/stadium.svg',
+        '/west-indies.svg',
         '/manifest.webmanifest',
         '/api/matches/demo',
         '/api/matches/demo/scorecard',
@@ -56,7 +57,7 @@ self.addEventListener('fetch', (e) => {
       !(
         u.pathname === '/api/matches/demo/scorecard' && /^\?cycleId=[a-f0-9-]{36}$/.test(u.search)
       )) ||
-    !/^\/(?:$|assets\/|stadium.svg|ball.svg|manifest.webmanifest|api\/matches\/demo(?:\/(?:scorecard|history))?$)/.test(
+    !/^\/(?:$|assets\/|west-indies.svg|stadium.svg|ball.svg|manifest.webmanifest|api\/matches\/demo(?:\/(?:scorecard|history))?$)/.test(
       u.pathname,
     )
   )
