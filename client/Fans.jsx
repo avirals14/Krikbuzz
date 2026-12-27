@@ -153,6 +153,11 @@ export function Talk({ chat, fan, login, failed, scope, jump }) {
     [msg, type] = useState(''),
     [reply, answer] = useState(''),
     [busy, wait] = useState(false);
+  const [turns, setTurns] = useState([]);
+  const thread = useRef();
+  useEffect(() => {
+    if (thread.current) thread.current.scrollTop = thread.current.scrollHeight;
+  }, [turns, ask]);
   const log = useRef();
   const field = useRef();
   useEffect(() => {
@@ -166,6 +171,7 @@ export function Talk({ chat, fan, login, failed, scope, jump }) {
   const pending = useRef(null);
   const context = useRef();
   useEffect(() => {
+    setTurns([]);
     context.current = undefined;
     if (pending.current || ask) {
       answer('');
@@ -177,29 +183,43 @@ export function Talk({ chat, fan, login, failed, scope, jump }) {
   useEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight;
   }, [chat?.messages.at(-1)?.id, ask]);
-  async function send(e) {
-    e.preventDefault();
+  async function send(text = msg) {
+    if (busy || !text.trim()) return;
     if (!ask && !fan) return login();
-    if (!msg.trim()) return;
+    answer('');
+    if (ask) {
+      setTurns((previous) => [...previous.slice(-19), { question: text }]);
+      type('');
+    }
+    function finish(result) {
+      setTurns((previous) =>
+        previous.map((turn, i) => (i === previous.length - 1 ? { ...turn, ...result } : turn)),
+      );
+    }
     const request = new AbortController();
     pending.current = ask ? request : null;
     wait(true);
     try {
       const r = await api(
         ask ? '/ask' : '/chat',
-        ask ? { question: msg, context: context.current } : { text: msg },
+        ask ? { question: text, context: context.current } : { text: msg },
         request.signal,
       );
       if (request.signal.aborted) return;
-      if (ask) context.current = r.context;
-      answer(
-        r.answer ? r.answer + (r.evidence?.through ? ' · through #' + r.evidence.through : '') : '',
-      );
-      type('');
+      if (ask) {
+        context.current = r.context;
+        finish({ answer: r.answer, through: r.evidence?.through });
+      } else type('');
     } catch (e) {
-      if (!request.signal.aborted) answer(e.message);
+      if (!request.signal.aborted) {
+        if (ask) finish({ error: e.message });
+        else answer(e.message);
+      }
     } finally {
-      if (!request.signal.aborted) wait(false);
+      if (!request.signal.aborted) {
+        pending.current = null;
+        wait(false);
+      }
     }
   }
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -226,10 +246,25 @@ export function Talk({ chat, fan, login, failed, scope, jump }) {
         <div className="ask">
           <p>Ask about this innings</p>
           {['Who is the top scorer?', 'How many sixes?', 'What is the run rate?'].map((x) => (
-            <button key={x} onClick={() => type(x)}>
+            <button key={x} disabled={busy} onClick={() => send(x)}>
               {x} <ArrowUpRight size={14} />
             </button>
           ))}
+          <div className="ai-thread" role="log" aria-label="Match questions" ref={thread}>
+            {turns.map((turn, i) => (
+              <div key={i}>
+                <div className="question-bubble">
+                  <b>You</b>
+                  {turn.question}
+                </div>
+                <div className="answer-bubble">
+                  <b>Krikbuzz AI</b>
+                  {turn.error || turn.answer || 'Checking the scorecard…'}
+                  {turn.through && <small>Through #{turn.through}</small>}
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       ) : (
         <div className="messages" ref={log} role="log">
@@ -252,7 +287,12 @@ export function Talk({ chat, fan, login, failed, scope, jump }) {
         </div>
       )}
       <div aria-live="polite">{reply}</div>
-      <form onSubmit={send}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void send();
+        }}
+      >
         <input
           ref={field}
           aria-label={ask ? 'Question' : 'Chat message'}

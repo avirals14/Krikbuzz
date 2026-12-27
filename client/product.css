@@ -241,11 +241,7 @@ aside {
   font-weight: bold;
   padding: 6px 22px;
 }
-.commentary-mode select {
-  font-size: 13px;
-  font-weight: 500;
-  padding: 5px 9px;
-}
+
 .feed article {
   padding: 17px 22px;
   display: grid;
@@ -346,8 +342,7 @@ article.wicket b {
   color: white;
   border-radius: 6px;
 }
-.messages,
-.ask {
+.messages {
   height: 228px;
   overflow: auto;
   padding: 12px 18px;
@@ -723,3 +718,75 @@ article time {
 .row .wi {
   display: inline-block;
 }
+
+.style-picker { position: relative; }
+.style-picker button {
+  padding: 7px 10px;
+  min-height: 36px;
+  gap: 8px;
+  font-size: 13px;
+  border-radius: 8px;
+}
+.style-picker > button {
+  background: var(--surface);
+  border: var(--rule);
+  box-shadow: 0 2px 3px #00000008;
+}
+.style-picker > button svg:first-child { color: var(--blue); }
+.style-picker [aria-expanded=true] svg:last-child { rotate: 180deg; }
+.style-options {
+  position: absolute;
+  top: calc(100% + 5px);
+  right: 0;
+  z-index: 5;
+  min-width: 178px;
+  padding: 5px;
+  border: var(--rule);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 10px 32px #0002;
+}
+.style-options button {
+  width: 100%;
+  justify-content: space-between;
+  min-height: 41px;
+}
+.style-options [aria-pressed=true] {
+  background: var(--soft);
+  color: var(--blue);
+}
+.ask { padding: 6px 16px 0; }
+.ai-thread {
+  max-height: 284px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.ai-thread:not(:empty) { margin-top: 12px; border-top: var(--rule); }
+.question-bubble, .answer-bubble {
+  padding: 10px 13px;
+  margin: 12px 0 2px;
+  width: fit-content;
+  max-width: 92%;
+}
+.question-bubble {
+  margin-left: auto;
+  border-radius: 15px 15px 3px 15px;
+  background: var(--action);
+  color: white;
+}
+.answer-bubble {
+  border-radius: 15px 15px 15px 3px;
+  background: var(--soft);
+}
+.ai-thread b, .ai-thread small { display: block; font-size: 11px; }
+.ai-thread b { margin-bottom: 3px; }
+.answer-bubble b { color: var(--blue); }
+.ai-thread small { margin-top: 5px; color: var(--muted); }
+@media(max-width:360px){
+  .style-picker > button svg:first-child { display:none; }
+}
+
+.feed:has(.style-options) { overflow: visible; }

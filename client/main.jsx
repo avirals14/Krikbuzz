@@ -1,4 +1,5 @@
 import './type.css';
+import { CommentaryStyle } from './CommentaryStyle.jsx';
 import { Board } from './Board.jsx';
 import { Community, Rankings } from './Community.jsx';
 import { Archive, Scenario } from './Replay.jsx';
@@ -417,20 +418,7 @@ function App() {
                     </div>
                     {tab === 'Live feed' ? (
                       <>
-                        <label className="commentary-mode">
-                          Commentary{' '}
-                          <select
-                            value={mode}
-                            onChange={(e) => {
-                              changeMode(e.target.value);
-                              localStorage.commentaryMode = e.target.value;
-                            }}
-                          >
-                            <option value="professional">Professional</option>
-                            <option value="analytical">Analytical</option>
-                            <option value="enthusiastic">Enthusiastic</option>
-                          </select>
-                        </label>
+                        <CommentaryStyle value={mode} onChange={changeMode} />
                         {!recent.length && <p>Waiting for the first ball…</p>}
                         {[...recent].reverse().map((b) => {
                           const line = u?.lines?.find((l) => +l.seq === b.seq);

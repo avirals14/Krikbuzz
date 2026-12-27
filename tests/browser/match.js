@@ -105,16 +105,24 @@ test('Chrome: reset answers across real transitions, recover history, cache scor
   await click('Worm');
   await click('Run rates');
   await click('Live feed');
+  await click('Commentary style: Professional');
+  await click('Analytical');
+  await page.getByRole('button',{name:'Commentary style: Analytical'}).waitFor();
   await click('Ask AI');
   await page.getByLabel('Question', { exact: true }).waitFor();
   await click('Dictate question');
   assert.equal(await page.getByLabel('Question', { exact: true }).inputValue(), 'How many sixes?');
   await click('Who is the top scorer?');
-  await click('Send');
   await wait(/Current innings/);
+  assert.match(await page.locator('.question-bubble').innerText(), /Who is the top scorer/);
+  assert.equal(await page.getByLabel('Question', {exact:true}).inputValue(), '');
+  await page.getByLabel('Question', {exact:true}).fill('How many balls are left?');
+  await click('Send');
+  await page.locator('.answer-bubble').nth(1).filter({hasText:/balls? left/}).waitFor();
+  assert.equal(await page.locator('.question-bubble').count(), 2);
   const last = await dot();
   await wait(/2nd innings/);
-  await page.getByText(/Current innings/).waitFor({ state: 'hidden' });
+  await page.locator('.question-bubble').first().waitFor({ state: 'hidden' });
   await pool.query(
     "INSERT INTO innings_summaries SELECT id,'First complete','[]'::jsonb,false FROM innings WHERE number=1",
   );
@@ -123,7 +131,6 @@ test('Chrome: reset answers across real transitions, recover history, cache scor
   const pending = Promise.withResolvers();
   await page.route('**/demo/ask', (route) => pending.resolve(route), {times:1});
   await click('How many sixes?');
-  await click('Send');
   const route = await pending.promise;
   const winning = await deliver(pool, 'demo', { random: () => 0.5 });
   assert.equal(winning.innings, 2);

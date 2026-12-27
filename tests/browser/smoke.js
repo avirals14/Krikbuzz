@@ -44,8 +44,7 @@ test('local production stack: signup, predict, moderate chat and ask', async (t)
   await submit('/chat', 422, send);
   await page.getByText(/blocked/).waitFor();
   await click('Ask the match');
-  await click('Who is the top scorer?');
-  await submit('/ask', 200, send);
+  await submit('/ask', 200, () => click('Who is the top scorer?'));
   await page.getByText(/Current innings/).waitFor();
 });
 
