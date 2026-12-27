@@ -1,10 +1,11 @@
 import { matchId } from './api.js';
 import { useEffect, useState } from 'react';
 
-export function useMatch(api) {
+export function useMatch(api, enabled=true) {
   const [data, set] = useState({}),
     [status, state] = useState('Connecting');
   useEffect(() => {
+    if (!enabled) {set({});state('Connecting');return;}
     let disposed = false,
       ws,
       timer,
@@ -142,6 +143,6 @@ export function useMatch(api) {
       clearTimeout(watchdog);
       ws?.close();
     };
-  }, [api]);
+  }, [api,enabled]);
   return { ...data, status };
 }

@@ -27,6 +27,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
       ODDS_TRIALS: ${ODDS_TRIALS:-1000}
       LOCAL_MODEL: /models/qwen.gguf
+      SPORTSCORE_API_KEY: ${SPORTSCORE_API_KEY:-}
       AI_URL: ${AI_URL:-}
       AI_MODEL: ${AI_MODEL:-}
       AI_KEY: ${AI_KEY:-}

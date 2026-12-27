@@ -1,3 +1,4 @@
+import { sportScoreRouter } from './integrations/sportscore.js';
 import {execFileSync} from 'node:child_process';
 import {operations} from './operations.js';
 import { attachHub } from './realtime/hub.js';
@@ -18,7 +19,7 @@ function revision() {
 const commit = revision();
 
 // Dependencies can be supplied by tests or by another process hosting the app.
-export function createApp({ pool = createPool(), jwtSecret = process.env.JWT_SECRET, redis } = {}) {
+export function createApp({ pool = createPool(), jwtSecret = process.env.JWT_SECRET, redis, sportscore } = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.use((req, res, next) => {
@@ -39,6 +40,7 @@ export function createApp({ pool = createPool(), jwtSecret = process.env.JWT_SEC
     } catch { /* Keep driver details private. */ }
     res.status(503).json({ status: 'unavailable' });
   });
+  app.use('/api/live',sportScoreRouter(sportscore,{pool,jwtSecret}));
   app.use('/api/admin',operations({pool,jwtSecret,redis}));
   app.use('/api/matches', matchesRouter({ pool, jwtSecret }));
   app.use('/api/matches', fanRouter({pool,jwtSecret,redis}));

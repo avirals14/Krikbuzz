@@ -122,3 +122,9 @@ Admin writes record the actor, operation, match and sequence in the same transac
 ## Capacity planning for 100,000 fans
 
 The local tests cover at most 500 ball-only sockets. Rich snapshots, outbound bandwidth and queued bytes on slow devices are likely early constraints. At 100,000 viewers a 10 KB frame alone costs about 1 GB per broadcast. Measure actual frame sizes, event-loop delay and queue growth before setting instance limits. Partition sockets across hubs behind an upgrade-aware proxy, serialize shared views once per room, send deltas between snapshots and separate replay capacity from live traffic. Retain durable SQL cursors, jitter and backpressure. Cap reconnect concurrency and load-test synchronized outages. Precompute long-term standings and private ranks, index or partition history, expire ephemeral reactions and move push delivery into bounded batches. Monitor database pool wait, outbox age, queue age and percentiles measured at clients. Redis carries hints and cannot replace replay storage.
+
+## SportScore rooms
+
+The server shares a cached provider request across visitors to one process. Each fixture has a stable hash of its identifying fields. Migration 012 stores snapshots in `sport_frames`, prediction rounds in `sport_picks` and moderated messages in `sport_chat`. The composite pick key permits one choice per fixture, refresh and fan. A transaction records the next snapshot and settles comparable rounds. A delayed refresh can void a round. The per-process cache and timers assume one provider reader. Multiple replicas should elect a single poller.
+
+A score snapshot cannot prove the exact sequence of balls between polls. The UI shows changes and a refresh-based prediction window. These paths have no write access to the demo delivery ledger through the live endpoints. A provider failure returns 502 on the live API while the demo scheduler continues.

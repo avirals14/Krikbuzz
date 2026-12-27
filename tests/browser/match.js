@@ -194,6 +194,7 @@ test('Chrome: reset answers across real transitions, recover history, cache scor
   await page.reload();
   assert.equal(await page.locator('header').getByText('Operator').count(),0);
   await click('Open profile');
+  await click('Admin controls');
   await click('Create sandbox');
   await click('Bowl one delivery');
   await page.locator('article').filter({hasText:'sandbox-'}).filter({hasText:/Innings 1 .*#1sandbox-/}).waitFor();
