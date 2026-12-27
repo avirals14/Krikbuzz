@@ -1,4 +1,14 @@
-import { Flame, HandHeart, Zap, HeartCrack, Equal, Check, Trophy } from 'lucide-react';
+import {
+  Flame,
+  HandHeart,
+  Zap,
+  HeartCrack,
+  Equal,
+  Check,
+  Trophy,
+  ChevronDown,
+  History,
+} from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import { api } from './api.js';
 
@@ -35,20 +45,52 @@ export function Performance({ board }) {
         {p.streak} consecutive exact
       </p>
       <b>{p.badges.join(' · ')}</b>
-      <details>
-        <summary>Recent predictions ({p.picks.length})</summary>
-        {p.picks.map((x) => (
-          <p key={x.cycleId + x.innings + '-' + x.over}>
-            Innings {x.innings} · Over {x.over} · Pick {x.pick} ·{' '}
-            {x.points === null
-              ? x.status
-              : x.runs +
-                ' runs (' +
-                x.actual +
-                ') · ' +
-                { 10: 'Exact +10', 3: 'Adjacent +3', 0: 'Miss +0' }[x.points]}
-          </p>
-        ))}
+      <details className="pick-history">
+        <summary>
+          <History aria-hidden="true" />
+          Recent predictions
+          <span>{p.picks.length}</span>
+          <ChevronDown aria-hidden="true" />
+        </summary>
+        {!p.picks.length ? (
+          <p>Your predictions will appear here after you lock a pick.</p>
+        ) : (
+          <ol>
+            {p.picks.map((x) => (
+              <li key={x.cycleId + x.innings + '-' + x.over}>
+                <div>
+                  <small>Innings {x.innings}</small>
+                  <strong>Over {x.over}</strong>
+                </div>
+                <div>
+                  <small>Your pick</small>
+                  {x.pick.replace('-', '–')} runs
+                </div>
+                <div>
+                  <small>Actual</small>
+                  {x.points === null ? (
+                    '—'
+                  ) : (
+                    <>
+                      {x.runs} {x.runs === 1 ? 'run' : 'runs'}{' '}
+                      <span>({x.actual.replace('-', '–')})</span>
+                    </>
+                  )}
+                </div>
+                <output data-points={x.points}>
+                  {x.points === null ? (
+                    x.status
+                  ) : (
+                    <>
+                      <b>{{ 10: 'Exact', 3: 'Adjacent', 0: 'Miss' }[x.points]}</b>
+                      <strong>+{x.points} pts</strong>
+                    </>
+                  )}
+                </output>
+              </li>
+            ))}
+          </ol>
+        )}
       </details>
     </>
   );

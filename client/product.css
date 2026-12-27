@@ -900,3 +900,71 @@ article time {
   .winner-poll button i { transition: width .35s ease-out; }
   .reactions button:active svg { transform: scale(1.2); }
 }
+
+.pick-history {
+  margin-top: 18px;
+  border-top: var(--rule);
+  font-variant-numeric: tabular-nums;
+}
+.pick-history summary {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  padding-block: 17px;
+}
+.pick-history summary::-webkit-details-marker { display: none; }
+.pick-history summary svg:first-child { color: var(--blue); }
+.pick-history summary svg:last-child { margin-left: auto; }
+.pick-history[open] summary svg:last-child { rotate: 180deg; }
+.pick-history summary span {
+  padding: 2px 8px;
+  background: var(--soft);
+  border-radius: 99px;
+  font-size: 12px;
+}
+.pick-history ol { margin: 0; padding: 0; }
+.pick-history li {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.3fr 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 15px 0;
+  border-top: var(--rule);
+  font-weight: 600;
+}
+.pick-history li small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.pick-history li span { color: var(--muted); font-size: 12px; }
+.pick-history output {
+  display: flex;
+  align-items: center;
+  justify-self: end;
+  gap: 12px;
+  text-transform: capitalize;
+  color: var(--muted);
+}
+.pick-history output b {
+  font-size: 12px;
+  border-radius: 20px;
+  padding: 4px 10px;
+  background: var(--soft);
+}
+.pick-history output strong { color: var(--ink); min-width: 54px; text-align: right; text-transform: none; }
+.pick-history [data-points="10"] b { background: #18885b22; color: #137350; }
+.pick-history [data-points="3"] b { background: #ed9d1022; color: #895400; }
+[data-theme="dark"] .pick-history [data-points="10"] b { color: #79e3b6; }
+[data-theme="dark"] .pick-history [data-points="3"] b { color: #ffca76; }
+.profile > button.link { margin-top: 20px; }
+.profile > button.link:hover:enabled { background: var(--blue); color: var(--surface); }
+@media (max-width: 660px) {
+  .pick-history li { grid-template-columns: 1fr 1fr; gap: 14px; }
+  .pick-history output { grid-column: 2; grid-row: 1; font-size: 13px; gap: 5px; }
+  .pick-history li > div:last-of-type { text-align: right; }
+  .pick-history output b { padding-inline: 7px; }
+  .pick-history output strong { min-width: auto; white-space: nowrap; }
+}
