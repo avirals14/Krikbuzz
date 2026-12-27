@@ -1,5 +1,5 @@
 import './type.css';
-import { CommentaryStyle } from './CommentaryStyle.jsx';
+import { CommentaryStyle, Picker } from './CommentaryStyle.jsx';
 import { Board } from './Board.jsx';
 import { Community, Rankings } from './Community.jsx';
 import { Archive, Scenario } from './Replay.jsx';
@@ -289,22 +289,23 @@ function App() {
             {page === 'Profile' ? (
               <>
                 {fan && (
-                  <section className="box">
+                  <section className="box alert-settings">
                     <h2>Wicket alerts</h2>
-                    <label>
-                      Fixtures{' '}
-                      <select value={preferred} onChange={(e) => prefer(e.target.value)}>
-                        <option value="">All teams</option>
-                        {m.teams.map((t) => (
-                          <option key={t.id} value={t.id}>
-                            {t.name}
-                          </option>
-                        ))}
-                        {preferred && !m.teams.some((t) => t.id === preferred) && (
-                          <option value={preferred}>Saved team</option>
-                        )}
-                      </select>
-                    </label>
+                    <div className="alert-team">
+                      Follow team
+                      <Picker
+                        label="Follow team"
+                        value={preferred}
+                        onChange={prefer}
+                        options={[
+                          { id: '', name: 'All teams' },
+                          ...m.teams,
+                          ...(preferred && !m.teams.some((t) => t.id === preferred)
+                            ? [{ id: preferred, name: 'Saved team' }]
+                            : []),
+                        ]}
+                      />
+                    </div>
                     <p>
                       <label>
                         <input
@@ -316,7 +317,11 @@ function App() {
                       </label>
                     </p>
                     <button onClick={() => notify(true)}>Enable and save alerts</button>
-                    {alert && <button onClick={() => notify()}>Disable alerts</button>}
+                    {alert && (
+                      <button className="link" onClick={() => notify()}>
+                        Disable alerts
+                      </button>
+                    )}
                   </section>
                 )}
                 <Profile
@@ -339,8 +344,12 @@ function App() {
                       {team.name}
                     </div>
                     <div className="score" aria-live="polite">
-                      <strong className="score-tick" key={'r'+m.score.runs}>{m.score.runs}</strong>
-                      <span className="score-tick" key={'w'+m.score.wickets}>/{m.score.wickets}</span>
+                      <strong className="score-tick" key={'r' + m.score.runs}>
+                        {m.score.runs}
+                      </strong>
+                      <span className="score-tick" key={'w' + m.score.wickets}>
+                        /{m.score.wickets}
+                      </span>
                       <small>
                         {m.score.overs} <b>OV</b>
                       </small>

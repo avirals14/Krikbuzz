@@ -814,3 +814,31 @@ article time {
   background: var(--edge);
 }
 .pick-breakdown i { display: block; height: 100%; background: var(--accent); }
+
+.alert-settings { margin-bottom: 16px; }
+.alert-team, .alert-settings label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.alert-team {
+  justify-content: space-between;
+  max-width: 370px;
+  margin-top: 14px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.alert-team .style-picker > button { min-height: 42px; justify-content: space-between; min-width: 140px; }
+.alert-settings label { padding: 6px 0; cursor: pointer; }
+.alert-settings input[type=checkbox] {
+  width: 17px;
+  height: 17px;
+  min-height: 0;
+  flex: none;
+  accent-color: var(--blue);
+}
+.alert-settings .link { margin-inline-start: 12px; }
+@media (max-width: 380px) {
+  .alert-team { flex-direction: column; align-items: stretch; }
+  .alert-team .style-picker > button, .alert-team .style-options { width: 100%; }
+}
