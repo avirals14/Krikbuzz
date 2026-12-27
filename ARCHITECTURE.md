@@ -2,7 +2,7 @@
 
 The deployed [Matchday build](https://github.com/avirals14/Krikbuzz/tree/2740d0c22ebdb411816154abd267afa66fcc46bb) uses one Azure VM. Caddy terminates HTTPS and forwards HTTP and WebSocket upgrades to the application. PostgreSQL owns the delivery history. Redis carries notifications and BullMQ jobs. The two-hub diagram describes a scaling option tested locally.
 
-See the [deployed data flow and capacity notes](https://github.com/avirals14/Krikbuzz/blob/2740d0c22ebdb411816154abd267afa66fcc46bb/ARCHITECTURE.md#advanced-data-flow-and-failure-modes) for the additional analysis and replay paths.\n
+See the [deployed data flow and capacity notes](https://github.com/avirals14/Krikbuzz/blob/2740d0c22ebdb411816154abd267afa66fcc46bb/ARCHITECTURE.md#advanced-data-flow-and-failure-modes) for the additional analysis and replay paths.
 ## Match centre
 
 ```mermaid

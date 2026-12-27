@@ -29,6 +29,16 @@ Krikbuzz is a mobile-first T20 match centre. Follow a delivery, predict the next
 
 [Setup](#first-time-setup) · [Environment](.env.example) · [API contract](#api) · [Tests](#tests-and-measurements) · [AI usage log](#ai-usage-log) · [Deployment guide](docs/DEPLOYMENT.md)
 
+## Public WebSocket check
+
+On 27 December 2026, 50 clients connected to the Azure deployment at `2740d0c`. Each resumed from cursor 7202. All 300 expected live receipts arrived in order over sequences 7207–7212. The maximum observed age at receipt was 328 ms. This short sample includes clock differences between the server and client and excludes replay from the latency window.
+
+With Node 24, run [krikbuzz-check.mjs](benchmarks/krikbuzz-check.mjs) from the repository root. It reads public endpoints and opens one socket by default. Set `CLIENTS=50` to repeat the fan-out check.
+
+```sh
+node benchmarks/krikbuzz-check.mjs
+```
+
 ## Reproduce the deployed version
 
 The public site runs the Matchday build from [development/advanced-live](https://github.com/avirals14/Krikbuzz/tree/development/advanced-live). The default branch contains the earlier core match centre. For the same UI, history, analytics and admin sandbox as the deployed version, use a fresh checkout and follow its [setup guide](https://github.com/avirals14/Krikbuzz/blob/development/advanced-live/README.md#first-time-setup).
