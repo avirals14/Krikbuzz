@@ -1,4 +1,4 @@
-const cacheName = 'krikbuzz-live-5';
+const cacheName = 'krikbuzz-live-6';
 self.addEventListener('push', (e) => {
   const data = e.data.json();
   e.waitUntil(
@@ -38,6 +38,7 @@ self.addEventListener('activate', (e) =>
       await caches.delete('krikbuzz-live-2');
       await caches.delete('krikbuzz-live-3');
       await caches.delete('krikbuzz-live-4');
+      await caches.delete('krikbuzz-live-5');
       await self.clients.claim();
     })(),
   ),

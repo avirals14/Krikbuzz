@@ -157,9 +157,9 @@ export function ResultCard({ past }) {
     c.width = 900;
     c.height = 480;
     const g = c.getContext('2d');
-    g.fillStyle = '#073b32';
+    g.fillStyle = '#12234b';
     g.fillRect(0, 0, c.width, c.height);
-    g.fillStyle = '#ffdc66';
+    g.fillStyle = '#ffd3b6';
     g.font = 'bold 32px system-ui';
     g.fillText('Krikbuzz   /   T20 FINAL', 52, 75);
     g.fillStyle = '#fff';
@@ -173,7 +173,7 @@ export function ResultCard({ past }) {
       ),
     );
     const r = past.data.result;
-    g.fillStyle = '#ffdc66';
+    g.fillStyle = '#ffd3b6';
     g.font = 'bold 34px system-ui';
     g.fillText(
       r.tie

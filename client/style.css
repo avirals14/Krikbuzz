@@ -2,16 +2,16 @@
 
 /* Paper, ink and the red seam of the match ball */
 :root {
-  --page: #f5f4ed;
-  --surface: #fffefa;
-  --ink: #142f29;
-  --muted: #56675e;
-  --edge: #d6dcd1;
-  --soft: #e9efe5;
-  --blue: #11604d;
-  --action: #075341;
-  --red: #bd3824;
-  --bat: #ffdc66;
+  --page: #f6f6fa;
+  --surface: #ffffff;
+  --ink: #151f3b;
+  --muted: #54617a;
+  --edge: #dce0eb;
+  --soft: #edf1fb;
+  --blue: #294fc2;
+  --action: #2448bd;
+  --red: #c53827;
+  --bat: #ffd3b6;
   --rule: 1px solid var(--edge);
   --display: Georgia, 'Times New Roman', serif;
   font:
@@ -24,15 +24,15 @@
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --page: #0e1916;
-  --surface: #172621;
-  --ink: #f6f4e9;
-  --muted: #afc2b8;
-  --edge: #344b43;
-  --soft: #243b32;
-  --blue: #8fe2bd;
-  --action: #12614e;
-  --red: #ff947d;
+  --page: #0b1020;
+  --surface: #141e35;
+  --ink: #f5f6ff;
+  --muted: #b7c3de;
+  --edge: #303e5b;
+  --soft: #223150;
+  --blue: #9bbaff;
+  --action: #3456c8;
+  --red: #ff997e;
 }
 body {
   margin: 0;
@@ -60,7 +60,7 @@ button {
   opacity: 0.56;
 }
 :focus-visible {
-  outline: 3px solid #e98133;
+  outline: 3px solid #f58242;
   outline-offset: 2px;
 }
 button:hover:enabled,
@@ -217,7 +217,7 @@ nav button:not(.nav-ask) svg {
 }
 .primary:hover:enabled,
 .login:hover:enabled {
-  background: #083c30;
+  background: #18338e;
   text-decoration: none;
 }
 main {
@@ -405,7 +405,7 @@ dialog {
   position: fixed;
 }
 dialog::backdrop {
-  background: #041d18aa;
+  background: #070f27aa;
 }
 dialog label {
   display: block;
@@ -522,7 +522,7 @@ dialog p[role='alert'] {
     justify-content: space-between;
     gap: 4px;
     align-items: center;
-    background: #073b32;
+    background: #12234b;
     color: white;
     font-size: 13px;
     padding: 10px 3%;

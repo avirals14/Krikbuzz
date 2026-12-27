@@ -17,10 +17,10 @@ aside {
   overflow: hidden;
   border-radius: 11px 11px 0 0;
   padding: 24px 28px 0;
-  background: #073b32 url('/stadium.svg') right top/auto calc(100% - 58px) no-repeat;
+  background: #12234b url('/stadium.svg') right top/auto calc(100% - 58px) no-repeat;
 }
 .eyebrow {
-  color: #ffdf7c;
+  color: #ffaf88;
   letter-spacing: 0.15em;
 }
 .teams {
@@ -53,7 +53,7 @@ aside {
   font-variant-numeric: tabular-nums;
 }
 .score span {
-  color: #fff2c7;
+  color: #ffd1b9;
 }
 .score small {
   color: white;
@@ -68,7 +68,7 @@ aside {
 .rates {
   font-size: 14px;
   margin: 10px 0 22px;
-  color: #edf5ef;
+  color: #f1f4ff;
 }
 .rates strong {
   color: white;
@@ -80,11 +80,11 @@ aside {
   gap: 8px;
   align-items: center;
   flex-wrap: wrap;
-  background: #052e27;
+  background: #0c1732;
   padding: 12px 28px;
 }
 .strip .caption {
-  color: #aed0c3;
+  color: #b6c7ec;
   margin-right: 8px;
 }
 .chip,
@@ -100,19 +100,19 @@ aside {
     sans-serif;
 }
 .strip i {
-  border: 1px dashed #82a096;
+  border: 1px dashed #788ab0;
 }
 .chip {
   background: var(--soft);
   color: var(--ink);
 }
 .strip .chip {
-  background: #28544a;
+  background: #293e67;
   color: white;
 }
 .chip.c4 {
-  background: #90e3c5;
-  color: #073b32;
+  background: #a9caff;
+  color: #12234b;
 }
 .chip.c6 {
   background: var(--bat);
@@ -213,7 +213,7 @@ aside {
   background: var(--blue);
 }
 .forecast-line i + i {
-  background: #e28745;
+  background: #f47751;
 }
 .feed,
 .talk {
@@ -281,7 +281,7 @@ article.wicket b {
 .predict h2 small {
   margin-left: auto;
   background: var(--bat);
-  color: #332b10;
+  color: #53200d;
   padding: 4px 7px;
   border-radius: 3px;
   letter-spacing: 0.04em;
@@ -417,7 +417,7 @@ article.wicket b {
     background-size: 92% auto;
   }
   .rates {
-    text-shadow: 0 1px 3px #052e27;
+    text-shadow: 0 1px 3px #0c1732;
   }
 }
 @media (max-width: 800px) {
@@ -567,7 +567,7 @@ article.wicket b {
 @media (max-width: 540px) {
   .hero {
     background-image:
-      linear-gradient(90deg, #073b32 0%, #073b32df 36%, #073b3200 78%), url('/stadium.svg');
+      linear-gradient(90deg, #12234b 0%, #12234bdf 36%, #12234b00 78%), url('/stadium.svg');
     background-position:
       center,
       right -40px top;
@@ -577,7 +577,7 @@ article.wicket b {
   }
   .rates {
     display: inline-block;
-    background: #073b32e6;
+    background: #12234be6;
     padding-right: 7px;
     border-radius: 2px;
   }
@@ -634,8 +634,8 @@ article time {
   text-transform: uppercase;
 }
 .messages p:nth-child(even) .initial {
-  background: #ffe7af;
-  color: #57381a;
+  background: #ffdfd2;
+  color: #66240e;
 }
 @media (min-width: 801px) and (max-width: 960px) {
   .hero {
@@ -647,7 +647,7 @@ article time {
     margin-left: 10px;
   }
   .rates {
-    background: #073b32e6;
+    background: #12234be6;
     display: inline-block;
     padding-right: 6px;
   }
@@ -702,7 +702,7 @@ article time {
 @media (min-width: 801px) and (max-width: 1040px) {
   .hero {
     background-image:
-      linear-gradient(90deg, #073b32 0%, #073b32c9 38%, transparent 73%), url('/stadium.svg');
+      linear-gradient(90deg, #12234b 0%, #12234bc9 38%, transparent 73%), url('/stadium.svg');
     background-position:
       center,
       right -58px top;
@@ -714,7 +714,7 @@ article time {
 @media (max-width: 540px) {
   .hero {
     background-image:
-      linear-gradient(90deg, #073b32 0%, #073b32e3 40%, transparent 80%), url('/stadium.svg');
+      linear-gradient(90deg, #12234b 0%, #12234be3 40%, transparent 80%), url('/stadium.svg');
   }
   .heading .offline {
     max-width: 75px;
