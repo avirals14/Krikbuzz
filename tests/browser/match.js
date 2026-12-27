@@ -84,6 +84,12 @@ test('Chrome: reset answers across real transitions, recover history, cache scor
   }
   await page.setViewportSize({ width: 390, height: 850 });
   await wait('Dot ball.');
+  const scoreMotion = () => page.locator('.score-tick').first().evaluate(el => getComputedStyle(el).animationName);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  assert.equal(await scoreMotion(), 'score-tick');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  assert.equal(await scoreMotion(), 'none');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await click('Use dark theme');
   await page.locator('.player-name').first().click();
   await page.getByRole('dialog').waitFor();

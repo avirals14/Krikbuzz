@@ -30,6 +30,7 @@ function Series({ a }) {
         ))}
       </div>
       <svg
+        key={mode}
         className="plot"
         role="img"
         viewBox="0 0 330 162"

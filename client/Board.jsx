@@ -76,14 +76,14 @@ function LiveTicket({ m, Flag, status }) {
   return (
     <a className="feature" href={link(m.id)}>
       <div className="cap">
-        <span className="signal">● {status}</span> T20 <i /> {m.innings === 1 ? '1st' : '2nd'}{' '}
+        <span className="signal" data-live={status === "Live"}>● {status}</span> T20 <i /> {m.innings === 1 ? '1st' : '2nd'}{' '}
         innings
       </div>
       <div className="cover-teams">
         <div>
           <Flag team={batting.name} />
           {batting.name}
-          <b>
+          <b className="score-tick" key={m.score.runs+"-"+m.score.wickets}>
             {m.score.runs}/{m.score.wickets}
           </b>
           <small>{m.score.overs} ov</small>

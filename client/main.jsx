@@ -24,6 +24,7 @@ import { Sheet, Player, CompactScore, Forecast, Brand, Profile } from './Product
 import './style.css';
 import './product.css';
 import './matchday.css';
+import './motion.css';
 
 const flags = import.meta.glob(
   '../node_modules/flag-icons/flags/4x3/{in,au,gb-eng,nz,pk,za,lk}.svg',
@@ -337,8 +338,8 @@ function App() {
                       {team.name}
                     </div>
                     <div className="score" aria-live="polite">
-                      {m.score.runs}
-                      <span>/{m.score.wickets}</span>
+                      <strong className="score-tick" key={'r'+m.score.runs}>{m.score.runs}</strong>
+                      <span className="score-tick" key={'w'+m.score.wickets}>/{m.score.wickets}</span>
                       <small>
                         {m.score.overs} <b>OV</b>
                       </small>
