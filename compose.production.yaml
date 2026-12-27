@@ -8,7 +8,10 @@ services:
     restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
   app:
-    build: .
+    build:
+      context: .
+      args:
+        BUILD_SHA: ${BUILD_SHA:-unknown}
     init: true
     restart: unless-stopped
     depends_on:
@@ -22,7 +25,9 @@ services:
       DATABASE_URL: postgresql://krikbuzz:${POSTGRES_PASSWORD:?Use a URL-safe password}@postgres:5432/krikbuzz
       REDIS_URL: redis://redis:6379
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      ODDS_TRIALS: ${ODDS_TRIALS:-1000}
       LOCAL_MODEL: /models/qwen.gguf
+      SPORTSCORE_API_KEY: ${SPORTSCORE_API_KEY:-}
       AI_URL: ${AI_URL:-}
       AI_MODEL: ${AI_MODEL:-}
       AI_KEY: ${AI_KEY:-}

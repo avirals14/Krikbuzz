@@ -3,7 +3,7 @@ import Redis from 'ioredis';
 import { createPool } from '../db/pool.js';
 import { choose, warmModel } from './model.js';
 import { namespace } from '../realtime/redis.js';
-import { phrases } from './phrases.js';
+import { deliveryContext } from './context.js';
 import { notify } from './push.js';
 
 const pool = createPool();
@@ -32,6 +32,12 @@ async function processJob({ data: { match, seq, innings, slug } }) {
         '/' +
         b.wickets_after,
     );
+    const {
+      rows: [star],
+    } = await pool.query(
+      'SELECT p.name,b.runs FROM batting_stats b JOIN players p ON p.id=b.player_id WHERE b.innings_id=$1 ORDER BY b.runs DESC,p.id LIMIT 1',
+      [innings],
+    );
     const score = state.runs + '/' + state.wickets;
     const lines = [
       'The innings closes on ' + score + ' after ' + state.overs + ' overs.',
@@ -47,20 +53,14 @@ async function processJob({ data: { match, seq, innings, slug } }) {
     );
     await pool.query('INSERT INTO innings_summaries VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING', [
       innings,
-      lines[index],
+      lines[index] + (star ? ' Top score: ' + star.name + ' (' + star.runs + ').' : ''),
       JSON.stringify(highlights),
       fallback,
     ]);
   } else {
-    const {
-      rows: [b],
-    } = await pool.query(
-      `SELECT b.*,p.name FROM balls b JOIN players p ON p.id=b.striker
-      WHERE match_id=$1 AND seq=$2`,
-      [match, seq],
-    );
-    const lines = phrases(b);
-    if (b.dismissed) void notify(pool, b).catch(() => console.error('Alert unavailable'));
+    const { ball: b, lines, variants, milestone } = await deliveryContext(pool, match, seq);
+    if (b.dismissed || milestone)
+      void notify(pool, b, milestone).catch(() => console.error('Alert unavailable'));
     const { index, fallback } = await choose(
       pool,
       'commentary',
@@ -69,11 +69,12 @@ async function processJob({ data: { match, seq, innings, slug } }) {
       0,
       { runs: b.total_runs, wicket: !!b.dismissed, extra: b.extra_type, freeHit: b.free_hit },
     );
-    await pool.query('INSERT INTO commentaries VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING', [
+    await pool.query('INSERT INTO commentaries VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING', [
       match,
       seq,
       lines[index],
       fallback,
+      variants,
     ]);
   }
   await connection.publish(namespace + 'match:' + slug + ':fans', 'updates');

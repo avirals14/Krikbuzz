@@ -1,22 +1,33 @@
+import './type.css';
+import { LiveCricket, AdminPage } from './Extras.jsx';
+import { Operations } from './Operations.jsx';
+import { CommentaryStyle, Picker } from './CommentaryStyle.jsx';
+import { Board } from './Board.jsx';
+import { Community, Rankings } from './Community.jsx';
+import { Archive, Scenario } from './Replay.jsx';
+import { Analytics } from './Analytics.jsx';
+import { useMatch } from './useMatch.js';
 import React, { useState, useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-  Activity,
-  Radio,
+  House, Activity,
   History,
   Trophy,
-  Send,
-  Mic,
-  Sparkles,
   Bell,
-  Target,
-  MessageCircle,
-  ChevronRight,
-  X,
   UserRound,
-  ArrowUpRight,
+  ChevronRight,
+  Sun,
+  Moon,
+  MessageCircleQuestion,
 } from 'lucide-react';
+import { Login, Talk, Prediction } from './Fans.jsx';
+import { Card } from './Card.jsx';
+import { api, saved, endpoints } from './api.js';
+import { Sheet, Player, CompactScore, Forecast, Brand, Profile } from './Product.jsx';
 import './style.css';
+import './product.css';
+import './matchday.css';
+import './motion.css';
 
 const flags = import.meta.glob(
   '../node_modules/flag-icons/flags/4x3/{in,au,gb-eng,nz,pk,za,lk}.svg',
@@ -35,463 +46,45 @@ const countries = {
   'South Africa': 'za',
   'Sri Lanka': 'lk',
 };
-const endpoints = '/api/matches/demo';
-const saved = () => {
-  const f = JSON.parse(localStorage.getItem('fan') || 'null');
-  if (f?.expires > Date.now()) return f;
-  return null;
-};
-const errors = {
-  401: 'Please sign in again.',
-  403: 'Only fans can predict.',
-  409: 'This over has locked or you already predicted.',
-  422: 'That message was blocked. Keep it respectful.',
-  429: 'Five messages in ten seconds. Try again shortly.',
-  503: 'Moderation unavailable. Try again soon.',
-};
-async function api(path = '', body, signal) {
-  const token = saved()?.token;
-  const r = await fetch(
-    path.startsWith('/api/') ? path : endpoints + path,
-    body
-      ? {
-          method: 'POST',
-          signal,
-          headers: {
-            'Content-Type': 'application/json',
-            ...(token ? { Authorization: 'Bearer ' + token } : {}),
-          },
-          body: JSON.stringify(body),
-        }
-      : {},
-  );
-  if (!r.ok) {
-    const code = (await r.json().catch(() => null))?.error?.code;
-    throw Error(
-      {
-        EMAIL_EXISTS: 'This email is registered. Sign in instead.',
-        INVALID_CREDENTIALS: 'Check your email and password.',
-        INVALID_INPUT: 'Check the fields and try again.',
-      }[code] ||
-        errors[r.status] ||
-        'Could not load data. Please retry.',
-    );
-  }
-  return r.json();
-}
 function Flag({ team }) {
-  const src = flags['../node_modules/flag-icons/flags/4x3/' + countries[team] + '.svg'];
-  return src ? <img className="flag" alt="" src={src} /> : <span className="wi">WI</span>;
+  const src = team === 'West Indies' ? '/west-indies.svg' : flags['../node_modules/flag-icons/flags/4x3/' + countries[team] + '.svg'];
+  return src ? <img className="flag" alt="" src={src} /> : null;
 }
 const mark = (b) => (b.isWicket ? 'W' : b.extraType || b.runs);
 function Chip({ b }) {
   return <span className={'chip c' + mark(b)}>{mark(b)}</span>;
 }
-function useMatch() {
-  const [data, set] = useState({}),
-    [status, state] = useState('Connecting');
-  useEffect(() => {
-    let disposed = false,
-      ws,
-      timer,
-      last,
-      delay = 500;
-    const requests = {};
-    async function refresh(key, path) {
-      const version = (requests[key] = (requests[key] || 0) + 1);
-      try {
-        const value = await api(path);
-        if (disposed || version !== requests[key]) return;
-        if (key === 'm') {
-          if (value.lastSeq < last) return;
-          if (last == null) last = value.lastSeq;
-        }
-        set((d) => ({ ...d, [key]: value, [key + 'Error']: false }));
-      } catch {
-        if (!disposed && version === requests[key]) set((d) => ({ ...d, [key + 'Error']: true }));
-      }
-    }
-    function sync() {
-      refresh('m', '');
-      refresh('card', '/scorecard');
-      refresh('u', '/updates');
-      refresh('board', '/leaderboard');
-      refresh('history', '/history?limit=10');
-    }
-    function retry() {
-      if (disposed) return;
-      state(navigator.onLine ? 'Reconnecting' : 'Offline');
-      timer = setTimeout(connect, delay);
-      delay = Math.min(6000, delay * 2);
-    }
-    async function connect() {
-      await refresh('m', '');
-      if (disposed) return;
-      if (last == null || !navigator.onLine) return retry();
-      ws = new WebSocket(
-        (location.protocol === 'https:' ? 'wss' : 'ws') +
-          '://' +
-          location.host +
-          '/ws?matchId=demo&fans=1&since=' +
-          last,
-      );
-      ws.onopen = () => {
-        delay = 500;
-        state('Live');
-        sync();
-        refresh('chat', '/chat');
-      };
-      ws.onclose = retry;
-      ws.onmessage = ({ data }) => {
-        const b = JSON.parse(data);
-        if (b.type === 'chat') return refresh('chat', '/chat');
-        if (b.type === 'updates') return refresh('u', '/updates');
-        if (b.seq <= last) return;
-        if (b.seq !== last + 1) return ws.close();
-        last = b.seq;
-        set((d) =>
-          d.m.lastSeq >= b.seq || d.m.cycleId !== b.cycleId || d.m.innings !== b.innings
-            ? d
-            : {
-                ...d,
-                m: {
-                  ...d.m,
-                  score: b.score,
-                  lastSeq: b.seq,
-                  recent: [...d.m.recent.slice(-11), b],
-                },
-              },
-        );
-        sync();
-      };
-    }
-    refresh('card', '/scorecard');
-    connect();
-    const poll = setInterval(() => {
-      refresh('chat', '/chat');
-      refresh('u', '/updates');
-      if (ws?.readyState !== 1) sync();
-    }, 6000);
-    return () => {
-      disposed = true;
-      clearTimeout(timer);
-      clearInterval(poll);
-      ws?.close();
-    };
-  }, []);
-  return { ...data, status };
+function currentPage() {
+  const path = location.hash.slice(1).split('/')[0];
+  return ['Match', 'History', 'Leaderboard', 'Profile','Admin','Live'].includes(path) ? path : 'Matches';
 }
-function Login({ close, done }) {
-  const [signup, toggle] = useState(false),
-    [error, fail] = useState(''),
-    [busy, wait] = useState(false);
-  const dialog = useRef();
-  useEffect(() => {
-    dialog.current.showModal();
-  }, []);
-  async function submit(e) {
-    e.preventDefault();
-    wait(true);
-    try {
-      const f = await api(
-        '/api/auth/' + (signup ? 'signup' : 'login'),
-        Object.fromEntries(new FormData(e.target)),
-      );
-      f.expires = Date.now() + 3595000;
-      localStorage.setItem('fan', JSON.stringify(f));
-      done(f);
-      close();
-    } catch (e) {
-      fail(e.message);
-    } finally {
-      wait(false);
-    }
-  }
-  return (
-    <dialog ref={dialog} onCancel={close}>
-      <button className="close" aria-label="Close" onClick={close}>
-        <X />
-      </button>
-      <h2>{signup ? 'Join Krikbuzz' : 'Sign in'}</h2>
-      <form onSubmit={submit}>
-        {signup && (
-          <label>
-            Display name
-            <input name="name" maxLength="80" required />
-          </label>
-        )}
-        <label>
-          Email
-          <input name="email" type="email" required />
-        </label>
-        <label>
-          Password
-          <input name="password" type="password" minLength="8" required />
-        </label>
-        <p role="alert">{error}</p>
-        <button className="primary" disabled={busy}>
-          {busy ? 'Please wait…' : signup ? 'Create account' : 'Sign in'}
-        </button>
-      </form>
-      <button
-        className="link"
-        onClick={() => {
-          toggle(!signup);
-          fail('');
-        }}
-      >
-        {signup ? 'Already registered? Sign in' : 'New fan? Create an account'}
-      </button>
-    </dialog>
-  );
+function nav(name) {
+  location.hash = name;
+  window.scrollTo(0, 0);
 }
-function Prediction({ p, fan, login }) {
-  const key = fan && p ? 'pick' + fan.user.id + p.cycleId + p.innings + '-' + p.over : '';
-  const [pick, choose] = useState(''),
-    [msg, say] = useState(''),
-    [busy, wait] = useState(false);
-  const stored = localStorage.getItem(key);
-  async function lock() {
-    if (!fan) return login();
-    wait(true);
-    try {
-      await api('/predictions', { ...p, bucket: pick });
-      localStorage.setItem(key, pick);
-      say('Prediction saved.');
-    } catch (e) {
-      say(e.message);
-    } finally {
-      wait(false);
-    }
-  }
-  return (
-    <section className="box predict">
-      <h2>
-        <Target />
-        Predict the over <small>+10 pts</small>
-      </h2>
-      {p ? (
-        <>
-          <p>
-            How many runs in <b>over {p.over}</b>?
-          </p>
-          <div className="choices">
-            {['0-5', '6-10', '11+'].map((x) => (
-              <button
-                key={x}
-                disabled={!!stored || busy}
-                aria-pressed={(stored || pick) === x}
-                onClick={() => choose(x)}
-              >
-                {x}
-              </button>
-            ))}
-          </div>
-          <button
-            className="primary"
-            disabled={!!stored || busy || (!pick && !!fan)}
-            onClick={lock}
-          >
-            {stored
-              ? 'Prediction saved'
-              : busy
-                ? 'Saving…'
-                : fan
-                  ? 'Lock prediction'
-                  : 'Sign in to predict'}{' '}
-            <ChevronRight size={17} />
-          </button>
-          {!stored && msg && <p role="status">{msg}</p>}
-        </>
-      ) : (
-        <p>Waiting for the next prediction window.</p>
-      )}
-    </section>
-  );
-}
-function Talk({ chat, fan, login, failed, scope }) {
-  const [ask, mode] = useState(false),
-    [msg, type] = useState(''),
-    [reply, answer] = useState(''),
-    [busy, wait] = useState(false);
-  const log = useRef();
-  const pending = useRef(null);
-  useEffect(() => {
-    if (pending.current || ask) {
-      answer('');
-      wait(false);
-      pending.current = null;
-    }
-    return () => pending.current?.abort();
-  }, [scope]);
-  useEffect(() => {
-    if (log.current) log.current.scrollTop = log.current.scrollHeight;
-  }, [chat?.messages.at(-1)?.id, ask]);
-  async function send(e) {
-    e.preventDefault();
-    if (!ask && !fan) return login();
-    if (!msg.trim()) return;
-    const request = new AbortController();
-    pending.current = ask ? request : null;
-    wait(true);
-    try {
-      const r = await api(
-        ask ? '/ask' : '/chat',
-        ask ? { question: msg } : { text: msg },
-        request.signal,
-      );
-      if (request.signal.aborted) return;
-      answer(r.answer || '');
-      type('');
-    } catch (e) {
-      if (!request.signal.aborted) answer(e.message);
-    } finally {
-      if (!request.signal.aborted) wait(false);
-    }
-  }
-  const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-  return (
-    <section className="box talk">
-      <div className="tabs">
-        {['Fan chat', 'Ask the match'].map((x, i) => (
-          <button
-            key={x}
-            disabled={busy}
-            aria-pressed={ask === !!i}
-            onClick={() => {
-              mode(!!i);
-              answer('');
-              type('');
-            }}
-          >
-            {i ? <Sparkles /> : <MessageCircle />}
-            {x}
-          </button>
-        ))}
-      </div>
-      {ask ? (
-        <div className="ask">
-          <p>Ask about this innings</p>
-          {['Who is the top scorer?', 'How many sixes?', 'What is the run rate?'].map((x) => (
-            <button key={x} onClick={() => type(x)}>
-              {x} <ArrowUpRight size={14} />
-            </button>
-          ))}
-        </div>
-      ) : (
-        <div className="messages" ref={log} role="log">
-          {chat?.messages.map((c) => (
-            <p key={c.id}>
-              <b>{c.name}</b> {c.text}
-            </p>
-          ))}
-          {!chat?.messages.length && (
-            <center>
-              <MessageCircle />
-              <p>
-                {failed ? 'Chat unavailable' : chat ? 'Start the conversation' : 'Loading chat…'}
-              </p>
-            </center>
-          )}
-        </div>
-      )}
-      <div aria-live="polite">{reply}</div>
-      <form onSubmit={send}>
-        <input
-          aria-label={ask ? 'Question' : 'Chat message'}
-          maxLength={ask ? 250 : 300}
-          value={msg}
-          onChange={(e) => type(e.target.value)}
-          placeholder={ask ? 'Ask a question…' : 'Say something…'}
-        />
-        {ask && Speech && (
-          <button
-            type="button"
-            aria-label="Dictate question"
-            onClick={() => {
-              const s = new Speech();
-              s.onresult = (e) => type(e.results[0][0].transcript);
-              s.onerror = () => answer('Voice input unavailable');
-              try {
-                s.start();
-              } catch {
-                answer('Voice input unavailable');
-              }
-            }}
-          >
-            <Mic />
-          </button>
-        )}
-        <button aria-label="Send" disabled={busy}>
-          {busy ? '…' : <Send />}
-        </button>
-      </form>
-    </section>
-  );
-}
-function Card({ card, teams }) {
-  if (!card?.innings.length) return <p>Awaiting scorecard…</p>;
-  return [...card.innings].reverse().map((i) => (
-    <div key={i.innings} className="card">
-      <h3>
-        {teams?.find((t) => t.id === i.team)?.name || 'Innings ' + i.innings} · {i.score.runs}/
-        {i.score.wickets} ({i.score.overs})
-      </h3>
-      <table>
-        <thead>
-          <tr>
-            {['Batting', 'R', 'B', '4s', '6s', 'SR'].map((c) => (
-              <th key={c}>{c}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {i.batting.map((b) => (
-            <tr key={b.id}>
-              <td>
-                {b.name}
-                {!b.dismissed && b.balls > 0 ? ' *' : ''}
-              </td>
-              <td>{b.runs}</td>
-              <td>{b.balls}</td>
-              <td>{b.fours}</td>
-              <td>{b.sixes}</td>
-              <td>{b.strike_rate ?? '–'}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p>Extras {i.extras}</p>
-      <table>
-        <thead>
-          <tr>
-            {['Bowling', 'O', 'M', 'R', 'W', 'Econ'].map((c) => (
-              <th key={c}>{c}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {i.bowling.map((b) => (
-            <tr key={b.player_id}>
-              <td>{b.name}</td>
-              <td>
-                {Math.floor(b.balls / 6)}.{b.balls % 6}
-              </td>
-              <td>{b.maidens}</td>
-              <td>{b.runs}</td>
-              <td>{b.wickets}</td>
-              <td>{b.economy ?? '–'}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  ));
+function TeamName({ name }) {
+  return <span className="team-name"><Flag team={name} />{name}</span>;
 }
 function App() {
+  const [page, setPage] = useState(currentPage);
+  const [mode, changeMode] = useState(localStorage.commentaryMode || 'professional');
+  const [dark, theme] = useState(
+    () =>
+      localStorage.theme === 'dark' ||
+      (!localStorage.theme && matchMedia('(prefers-color-scheme:dark)').matches),
+  );
+  const [expanded, expand] = useState(false);
+  const [panel, open] = useState(null),
+    [jump, ask] = useState(0);
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    localStorage.theme = dark ? 'dark' : 'light';
+  }, [dark]);
   const {
     m,
     status,
+    probability,
+    community,
     u,
     card: latestCard,
     chat,
@@ -503,28 +96,46 @@ function App() {
     boardError,
     historyError,
     uError,
-  } = useMatch();
+  } = useMatch(api, page !== 'Live');
   const card = latestCard?.cycleId === m?.cycleId ? latestCard : null;
   const recap = u?.recap?.cycleId === m?.cycleId ? u?.recap : null;
   const selected = useRef(null);
+  useEffect(() => {
+    function route() {
+      selected.current = null;
+      view(null);
+      setPage(currentPage());
+      if (location.hash.startsWith('#History/')) {
+        const id = location.hash.split('/')[1];
+        if (/^[a-f0-9-]{36}$/i.test(id)) selectPast({ cycleId: id });
+      }
+      window.scrollTo(0, 0);
+    }
+    route();
+    addEventListener('hashchange', route);
+    return () => removeEventListener('hashchange', route);
+  }, []);
   async function selectPast(h) {
     const request = (selected.current = {});
     view({ loading: true });
     try {
       const data = await api('/scorecard?cycleId=' + h.cycleId);
-      if (selected.current === request) view({ data, h });
+      if (selected.current === request) view({ data, h: data.fixture || h });
     } catch {
       if (selected.current === request) view({ error: true });
     }
   }
   const [fan, setFan] = useState(saved),
     [modal, show] = useState(false),
-    [page, nav] = useState('Match'),
+
     [tab, select] = useState('Live feed'),
     [past, view] = useState(null),
     [alert, setAlert] = useState(localStorage.alerts === 'on');
-  const team = m?.teams.find((t) => t.id === m.battingTeam),
-    other = m?.teams.find((t) => t !== team);
+  useEffect(() => {
+    if (page === 'History' && (past?.data || past?.error))
+      document.getElementById('archive-detail')?.focus();
+  }, [past, page]);
+  const team = m?.teams.find((t) => t.id === m.battingTeam);
   useEffect(() => {
     if (!fan) return;
     const timer = setTimeout(() => setFan(null), Math.max(0, fan.expires - Date.now()));
@@ -534,14 +145,16 @@ function App() {
   const names = Object.fromEntries(
     (card?.innings.at(-1)?.batting || []).map((b) => [b.id, b.name]),
   );
-  async function notify() {
+  const [milestones, setMilestones] = useState(localStorage.milestones === 'yes');
+  const [preferred, prefer] = useState(localStorage.preferred || '');
+  async function notify(save = false) {
     if (!fan) return show(true);
     try {
       if (!('Notification' in window) || (await Notification.requestPermission()) !== 'granted')
         return window.alert('Enable notifications in your browser first.');
       const reg = await navigator.serviceWorker.ready;
       const old = await reg.pushManager.getSubscription();
-      if (alert) await old?.unsubscribe();
+      if (alert && !save) await old?.unsubscribe();
       else {
         const { key } = await api('/alerts');
         if (!key) throw Error();
@@ -551,9 +164,17 @@ function App() {
         const res = await fetch(endpoints + '/alerts', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + fan.token },
-          body: JSON.stringify(sub),
+          body: JSON.stringify({ ...sub.toJSON(), team: preferred || null, milestones }),
         });
         if (!res.ok) throw Error();
+      }
+      localStorage.milestones = milestones ? 'yes' : 'no';
+      localStorage.preferred = preferred;
+      if (save) {
+        localStorage.alerts = 'on';
+        setAlert(true);
+        window.alert('Alert preferences saved');
+        return;
       }
       localStorage.alerts = alert ? 'off' : 'on';
       setAlert(!alert);
@@ -566,21 +187,23 @@ function App() {
     <>
       <header>
         <div className="wrap bar">
-          <button className="brand" onClick={() => nav('Match')}>
-            <img src="/ball.svg" alt="" />
-            Krikbuzz
+          <button className="brand" onClick={() => nav('Matches')}>
+            <Brand /> Krikbuzz
           </button>
           <nav>
             {[
-              ['Match', Radio],
-              ['Leaderboard', Trophy],
-              ['History', History],
+              ['Matches', House],
+              ['Live', Activity],
+              ...page === 'Live' ? [] : [['Leaderboard', Trophy],
+              ['History', History]],
+              ['Profile', UserRound],
             ].map(([name, I]) => (
               <button
                 key={name}
-                aria-pressed={name === page}
+                aria-pressed={name === page || (name === 'Matches' && ['Match','Matches'].includes(page))}
                 onClick={() => {
                   nav(name);
+                  window.scrollTo(0, 0);
                   view(null);
                 }}
               >
@@ -588,78 +211,185 @@ function App() {
                 {name}
               </button>
             ))}
+            {page!=='Live' && <button
+              className="nav-ask" 
+              onClick={() => {
+                const replay = document.querySelector(
+                  '.timeline input[aria-label="Replay question"]',
+                );
+                if (replay) {
+                  replay.focus();
+                  return;
+                }
+                nav('Match');
+                ask(Date.now());
+              }}
+            >
+              <MessageCircleQuestion />
+              Ask AI
+            </button>}
           </nav>
           <button
-            aria-label="Wicket alerts"
+            className="icon"
+            aria-label={dark ? 'Use light theme' : 'Use dark theme'}
+            onClick={() => theme(!dark)}
+          >
+            {dark ? <Sun /> : <Moon />}
+          </button>
+          {page!=='Live' && <button
+            className="icon"
+            aria-label="Wicket alerts" 
             title="Wicket alerts"
             aria-pressed={alert}
-            onClick={notify}
+            onClick={() => notify()}
           >
             <Bell />
-          </button>
+          </button>}
           <button
-            className="login"
-            title={fan ? 'Sign out' : 'Sign in'}
+            className={fan ? "icon account" : "login"}
+            aria-label={fan ? "Open profile" : "Sign in"}
+            title={fan ? 'Profile' : 'Sign in'}
             onClick={() => {
               if (!fan) return show(true);
-              if (confirm('Sign out?')) {
-                localStorage.removeItem('fan');
-                setFan(null);
-              }
+              nav('Profile');
             }}
           >
             <UserRound />
-            {fan?.user.name || 'Sign in'}
+            {!fan && 'Sign in'}
           </button>
         </div>
       </header>
-      <main className="wrap">
-        {!m ? (
+      {m && <CompactScore match={m} status={status} team={team.name} page={page} />}
+      <main className="wrap" data-page={page}>
+        {page==='Live' ? <LiveCricket fan={fan} login={()=>show(true)} /> : page==='Admin' ? (
+          <div className="ops">
+            <button className="back-link" onClick={()=>nav('Matches')}>← Demo</button>
+            {fan?.user.role==='admin' ? <>
+              {m ? <AdminPage key={m.id} match={m}/> : <p>Waiting for the selected simulator…</p>}
+              <div className="box"><Operations/></div>
+            </> : <section className="box"><h2>Administrator access required</h2>
+            {!fan && <button className="primary" onClick={()=>show(true)}>Sign in</button>}</section>}
+          </div>
+        ) : page === 'Matches' ? (
+          <Board
+            {...{ m, card, status, probability, history, historyError, Flag }}
+            open={(h) => nav('History/' + h.cycleId)}
+          />
+        ) : !m && page !== 'History' ? (
           <section className="box">
             {mError ? 'Match unavailable. Reconnecting…' : 'Loading the match…'}
           </section>
         ) : (
           <>
+            <button className="back-link" onClick={() => nav('Matches')}>
+              ← All matches
+            </button>
             <div className="heading">
-              <h1>{page === 'Match' ? 'Match centre' : page}</h1>
-              <span className={status === 'Live' ? 'live' : 'offline'} role="status">
-                ● {status}
-              </span>
+              <h1>
+                {page === 'Match' ? (
+                  <>
+                    {m.teams[0].name} <em>v</em> {m.teams[1].name}
+                  </>
+                ) : (
+                  page
+                )}
+              </h1>
+              {page === 'Match' && (
+                <span className={status === 'Live' ? 'live' : 'offline'} role="status">
+                  ● {status}
+                </span>
+              )}
             </div>
-            {page === 'Match' ? (
+            {status !== 'Live' && m?.recent.at(-1)?.timestamp && (
+              <p>Last delivery · {new Date(m.recent.at(-1).timestamp).toLocaleString()}</p>
+            )}
+            {page === 'Profile' ? (
+              <>
+                {fan && (
+                  <section className="box alert-settings">
+                    <h2>Wicket alerts</h2>
+                    <div className="alert-team">
+                      Follow team
+                      <Picker
+                        label="Follow team"
+                        value={preferred}
+                        onChange={prefer}
+                        options={[
+                          { id: '', name: 'All teams' },
+                          ...m.teams,
+                          ...(preferred && !m.teams.some((t) => t.id === preferred)
+                            ? [{ id: preferred, name: 'Saved team' }]
+                            : []),
+                        ]}
+                      />
+                    </div>
+                    <p>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={milestones}
+                          onChange={(e) => setMilestones(e.target.checked)}
+                        />{' '}
+                        Include batting fifties and hundreds
+                      </label>
+                    </p>
+                    <button onClick={() => notify(true)}>Enable and save alerts</button>
+                    {alert && (
+                      <button className="link" onClick={() => notify()}>
+                        Disable alerts
+                      </button>
+                    )}
+                  </section>
+                )}
+                <Profile
+                  fan={fan}
+                  login={() => show(true)}
+                  logout={() => {
+                    localStorage.removeItem('fan');
+                    setFan(null);
+                  }}
+                  board={board}
+                />
+              </>
+            ) : page === 'Match' ? (
               <div className="layout">
                 <div className="left">
-                  <section className="hero">
-                    <div className="eyebrow">
-                      T20 <i /> {m.innings === 1 ? '1st' : '2nd'} innings
-                    </div>
+                  <section id="scoreboard" className="hero">
+                    <div className="eyebrow">T20 · {m.innings === 1 ? '1st' : '2nd'} innings</div>
                     <div className="teams">
                       <Flag team={team.name} />
                       {team.name}
-                      <em>vs</em>
-                      <Flag team={other.name} />
-                      {other.name}
                     </div>
                     <div className="score" aria-live="polite">
-                      {m.score.runs}
-                      <span>/{m.score.wickets}</span>
+                      <strong className="score-tick" key={'r' + m.score.runs}>
+                        {m.score.runs}
+                      </strong>
+                      <span className="score-tick" key={'w' + m.score.wickets}>
+                        /{m.score.wickets}
+                      </span>
                       <small>
                         {m.score.overs} <b>OV</b>
                       </small>
                     </div>
-                    <p>
+                    <p className="rates">
                       CRR <strong>{m.score.runRate.toFixed(2)}</strong>{' '}
                       {m.target ? (
                         <>
-                          &nbsp; Need {m.remainingRuns} off {m.remainingBalls} · RRR{' '}
-                          {m.requiredRunRate}
+                          · Need{' '}
+                          <strong>
+                            {m.remainingRuns} off {m.remainingBalls}
+                          </strong>{' '}
+                          · RRR {m.requiredRunRate}
                         </>
                       ) : (
-                        <> · {team.name} batting</>
+                        <>
+                          {' '}
+                          · {120 - m.legalBalls} {m.legalBalls === 119 ? 'ball' : 'balls'} left
+                        </>
                       )}
                     </p>
                     <div className="strip">
-                      This over{' '}
+                      <span className="caption">This over</span>
                       {recent
                         .filter((b) => b.over === m.currentOver)
                         .map((b) => (
@@ -681,17 +411,32 @@ function App() {
                       return (
                         <div key={p.id}>
                           <small>{['On strike', 'Non-striker', 'Bowling'][i]}</small>
-                          <b>{p.name}</b>
-                          {i === 2
-                            ? (stat?.wickets || 0) + ' / ' + (stat?.runs || 0)
-                            : (stat?.runs || 0) + ' (' + (stat?.balls || 0) + ')'}
+                          <button
+                            className="player-name"
+                            onClick={() => open({ p, stat, bowling: i === 2 })}
+                          >
+                            {p.name}
+                          </button>
+                          <strong>
+                            {i === 2
+                              ? (stat?.wickets || 0) + ' / ' + (stat?.runs || 0)
+                              : (stat?.runs || 0) + ' (' + (stat?.balls || 0) + ')'}
+                          </strong>
                         </div>
                       );
                     })}
                   </section>
-                  <section className="box feed">
+                  <Forecast
+                    match={m}
+                    probability={probability}
+                    inspect={() => {
+                      select('Analysis');
+                      document.getElementById('match-tabs')?.scrollIntoView({ block: 'start' });
+                    }}
+                  />
+                  <section id="match-tabs" className={'box feed' + (expanded ? ' expanded' : '')}>
                     <div className="tabs">
-                      {['Live feed', 'Scorecard', 'Highlights'].map((x) => (
+                      {['Live feed', 'Scorecard', 'Analysis', 'Highlights'].map((x) => (
                         <button key={x} aria-pressed={tab === x} onClick={() => select(x)}>
                           {x}
                         </button>
@@ -699,11 +444,15 @@ function App() {
                     </div>
                     {tab === 'Live feed' ? (
                       <>
+                        <CommentaryStyle value={mode} onChange={changeMode} />
                         {!recent.length && <p>Waiting for the first ball…</p>}
                         {[...recent].reverse().map((b) => {
                           const line = u?.lines?.find((l) => +l.seq === b.seq);
                           return (
-                            <article key={b.seq}>
+                            <article
+                              key={b.seq}
+                              className={b.isWicket ? 'wicket' : b.runs >= 4 ? 'boundary' : ''}
+                            >
                               <time>
                                 {Math.floor(b.legalBefore / 6)}.{(b.legalBefore % 6) + 1}
                               </time>
@@ -716,7 +465,8 @@ function App() {
                                     : b.extraType || b.runs + ' run' + (b.runs === 1 ? '' : 's')}
                                 </b>
                                 <p>
-                                  {line?.line ||
+                                  {line?.variants?.[mode] ||
+                                    line?.line ||
                                     (b.isWicket
                                       ? 'Wicket!'
                                       : b.totalRuns === 0
@@ -731,6 +481,18 @@ function App() {
                             </article>
                           );
                         })}
+                        {recent.length > 4 && (
+                          <button className="more" onClick={() => expand(!expanded)}>
+                            {expanded
+                              ? 'Show fewer deliveries'
+                              : 'Show all ' + recent.length + ' deliveries'}
+                          </button>
+                        )}
+                      </>
+                    ) : tab === 'Analysis' ? (
+                      <>
+                        <Analytics key={m.cycleId} card={card} live={m} probability={probability} />
+                        <Scenario key={m.cycleId + m.innings} />
                       </>
                     ) : tab === 'Scorecard' ? (
                       cardError ? (
@@ -756,52 +518,63 @@ function App() {
                 </div>
                 <aside>
                   <Prediction
+                    match={m}
                     key={JSON.stringify(u?.prediction)}
                     p={u?.prediction}
                     fan={fan}
                     login={() => show(true)}
                   />
                   <Talk
+                    jump={jump}
                     scope={m.cycleId + ':' + m.innings}
                     chat={chat}
                     failed={chatError}
                     fan={fan}
                     login={() => show(true)}
                   />
+                  <Community
+                    Flag={Flag}
+                    key={m.cycleId}
+                    data={community}
+                    prediction={u?.prediction}
+                    m={m}
+                    fan={fan}
+                    login={() => show(true)}
+                  />
                 </aside>
               </div>
             ) : (
-              <section className="box">
+              <section className="box directory">
                 {page === 'Leaderboard' ? (
                   <>
                     <h2>
                       <Trophy /> Fan rankings
                     </h2>
                     <p>Exact picks earn 10 points, adjacent picks earn 3.</p>
-                    {board?.leaderboard.map((b, i) => (
-                      <article key={b.id}>
-                        #{i + 1} <b>{b.name}</b> {b.played} picks <strong>{b.points} pts</strong>
-                      </article>
-                    ))}
-                    {!board?.leaderboard.length && (
-                      <p>
-                        {boardError
-                          ? 'Rankings unavailable.'
-                          : board
-                            ? 'No settled predictions yet.'
-                            : 'Loading rankings…'}
-                      </p>
-                    )}
+                    <Rankings board={board} failed={boardError} />
                   </>
                 ) : (
                   <>
-                    {history?.history.map((h) => (
-                      <button className="row" key={h.cycleId} onClick={() => selectPast(h)}>
-                        {h.home} vs {h.away} · {new Date(h.completedAt).toLocaleString()}{' '}
-                        <ChevronRight />
-                      </button>
-                    ))}
-                    {!history?.history.length && (
+                    {!past?.data &&
+                      history?.history.map((h) => (
+                        <button
+                          className="row"
+                          key={h.cycleId}
+                          onClick={() =>
+                            location.hash === '#History/' + h.cycleId
+                              ? selectPast(h)
+                              : nav('History/' + h.cycleId)
+                          }
+                        >
+                          <span>
+                            <Flag team={h.home} />
+                            {h.home} <em>v</em> <Flag team={h.away} />{h.away}
+                          </span>
+                          <time>{new Date(h.completedAt).toLocaleString()}</time>
+                          <ChevronRight />
+                        </button>
+                      ))}
+                    {!past && !history?.history.length && (
                       <p>
                         {historyError
                           ? 'History unavailable.'
@@ -810,19 +583,23 @@ function App() {
                             : 'Loading history…'}
                       </p>
                     )}
-                    {past?.loading && <p role="status">Loading scorecard…</p>}
-                    {past?.error && (
-                      <p role="alert">Scorecard unavailable. Select a match to retry.</p>
-                    )}
-                    {past?.data && (
-                      <>
-                        <h2>
-                          {past.h.home} vs {past.h.away} ·{' '}
-                          {new Date(past.h.completedAt).toLocaleString()}
-                        </h2>
-                        <Card card={past.data} />
-                      </>
-                    )}
+                    <div id="archive-detail" tabIndex={-1}>
+                      {past?.loading && <p role="status">Loading scorecard…</p>}
+                      {past?.error && (
+                        <p role="alert">Scorecard unavailable. Select a match to retry.</p>
+                      )}
+                      {past?.data && (
+                        <Archive
+                          TeamName={TeamName}
+                          key={past.data.cycleId}
+                          past={past}
+                          back={() => {
+                            nav('Match');
+                            window.scrollTo(0, 0);
+                          }}
+                        />
+                      )}
+                    </div>
                   </>
                 )}
               </section>
@@ -830,6 +607,11 @@ function App() {
           </>
         )}
       </main>
+      {panel && (
+        <Sheet close={() => open(null)}>
+          <Player {...panel} />
+        </Sheet>
+      )}
       {modal && <Login close={() => show(false)} done={setFan} />}
     </>
   );

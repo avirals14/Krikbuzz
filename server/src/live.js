@@ -1,5 +1,5 @@
 import { fork } from 'node:child_process';
-const children = ['index', 'realtime/publisher', 'simulation/cli', 'fans/worker'].map((path) =>
+const children = ['index', 'realtime/publisher', 'simulation/cli', 'fans/worker','odds/cli'].map((path) =>
   fork(new URL('./' + path + '.js', import.meta.url), [], { windowsHide: true }),
 );
 let stopping = false;

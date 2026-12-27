@@ -1,6 +1,6 @@
 # Krikbuzz Live
 
-**[Open Krikbuzz](https://krikbuzz-aviral.malaysiawest.cloudapp.azure.com/) · [Watch the demo](https://krikbuzz-aviral.malaysiawest.cloudapp.azure.com/?match=demo#Match) · [Deployed source](https://github.com/avirals14/Krikbuzz/tree/2740d0c22ebdb411816154abd267afa66fcc46bb) · [Architecture](ARCHITECTURE.md)**
+**[Open Krikbuzz](https://krikbuzz-aviral.malaysiawest.cloudapp.azure.com/) · [Watch the demo](https://krikbuzz-aviral.malaysiawest.cloudapp.azure.com/?match=demo#Match) · [Deployed source](https://github.com/avirals14/Krikbuzz/tree/0fa83f159a0221310dce749821f192eac67718d9) · [Architecture](ARCHITECTURE.md)**
 
 Krikbuzz is a mobile-first T20 match centre. Follow a delivery, predict the next over and ask “Who is the top scorer?” The scorecard, replay and answers all draw on the same PostgreSQL delivery history. The always-on `demo` uses simulated fixtures and illustrative players.
 
@@ -25,11 +25,15 @@ Krikbuzz is a mobile-first T20 match centre. Follow a delivery, predict the next
 | Scaling and summaries | Redis fan-out tested locally across two hubs. Innings recaps include up to three highlights. |
 | Browser extras | Offline scorecard after an online visit. Voice requires browser support and permission. Wicket notifications also require configured Web Push keys. |
 
-**Deployment check, 27 December 2026.** The [version endpoint](https://krikbuzz-aviral.malaysiawest.cloudapp.azure.com/api/version) and page both reported `2740d0c`. [Readiness](https://krikbuzz-aviral.malaysiawest.cloudapp.azure.com/api/ready) returned `ready` and the public demo advanced from sequence 6848 to 6850. The load measurements below were taken locally.
+**Deployment check, 27 December 2026.** The [version endpoint](https://krikbuzz-aviral.malaysiawest.cloudapp.azure.com/api/version) and page both reported `0fa83f1`. [Readiness](https://krikbuzz-aviral.malaysiawest.cloudapp.azure.com/api/ready) returned `ready` and the public demo advanced from sequence 7459 to 7460. The public WebSocket sample below is separate from the local benchmarks.
 
 [Setup](#first-time-setup) · [Environment](.env.example) · [API contract](#api) · [Tests](#tests-and-measurements) · [AI usage log](#ai-usage-log) · [Deployment guide](docs/DEPLOYMENT.md)
 
 ## Public WebSocket check
+
+On the deployed release `0fa83f1`, 50 clients received 300 of 300 live messages over sequences 7451–7456, with a maximum observed age of 381 ms. The probe started at cursor 7446 and checked consecutive replay before the live sample.
+
+[Release CI passed](https://github.com/avirals14/Krikbuzz/actions/runs/52148145759/job/161252554454). A local run of the release commit passed 47 tests with zero skips. A separate headless Chromium regression passed reconnect, innings changes, historical and offline tables and admin sandbox checks.
 
 On 27 December 2026, 50 clients connected to the Azure deployment at `2740d0c`. Each resumed from cursor 7202. All 300 expected live receipts arrived in order over sequences 7207–7212. The maximum observed age at receipt was 328 ms. This short sample includes clock differences between the server and client and excludes replay from the latency window.
 
@@ -39,17 +43,27 @@ With Node 24, run [krikbuzz-check.mjs](benchmarks/krikbuzz-check.mjs) from the r
 node benchmarks/krikbuzz-check.mjs
 ```
 
-## Reproduce the deployed version
+## [Live cricket](https://krikbuzz-aviral.malaysiawest.cloudapp.azure.com/#Live) and admin controls
 
-The public site runs the Matchday build from [development/advanced-live](https://github.com/avirals14/Krikbuzz/tree/development/advanced-live). The default branch contains the earlier core match centre. For the same UI, history, analytics and admin sandbox as the deployed version, use a fresh checkout and follow its [setup guide](https://github.com/avirals14/Krikbuzz/blob/development/advanced-live/README.md#first-time-setup).
+The **Matches** tab retains the always-on demo. **Live** opens a separate SportScore fixture list. Select a fixture to see innings totals, run rates, score changes, chat, a fixture leaderboard and questions about the published score or status. The provider may have no fixtures. Its availability does not control the simulator.
 
-```sh
-git clone https://github.com/avirals14/Krikbuzz.git
-cd Krikbuzz
-git switch --detach 2740d0c22ebdb411816154abd267afa66fcc46bb
-```
+Set `SPORTSCORE_API_KEY` privately on the server for authenticated requests. A blank value uses public access where available. Restart the app after configuring it. The client only requests `GET /api/live/cricket`, `GET /api/live/:fixture/room` and `POST /api/live/:fixture/{ask,chat,picks}`. Never put provider credentials in Vite variables.
 
-The commands and API reference below cover the core app on this branch.
+The feed is cached for 60 seconds. Real picks predict **runs added by the next refresh** because snapshots can skip deliveries. The server opens a 20-second window on eligible innings snapshots. Unchanged, stale, corrected and interrupted rounds earn no points. Demo picks still use complete overs. Live chat polls the room, and score questions use deterministic snapshot fields. No synthetic balls or player statistics are added to real matches.
+
+Sign in as a locally provisioned admin and choose **Profile → Admin controls** to advance a simulated match or create an isolated sandbox. No admin action changes SportScore data.
+
+## Advanced match centre
+
+Open **Analysis** for phase splits, partnerships and seeded win estimates. In **History**, select a finished fixture and choose **Replay match** to step through deliveries or ask a question at the playback cursor. Professional commentary uses model-selected wording. Analytical and enthusiastic modes reuse the same stored facts. The fallback appears while the worker runs.
+
+Sign up with a fresh address to predict, react or vote. **Profile** shows private prediction results and alert preferences. Admins reach match operations via **Admin controls**. Choose two teams and edit the batting orders before creating a sandbox. Each click advances that sandbox by one delivery. The regular scheduler only runs demo.
+
+See the [advanced verification log](docs/ADVANCED-ROADMAP.md), [analytics](docs/ANALYTICS.md), [probability model](docs/PROBABILITY.md) and [analyst limits](docs/ANALYST.md).
+
+## Verify the running revision
+
+For a production Compose build set the PowerShell environment variable `$env:BUILD_SHA = git rev-parse HEAD` from a clean application checkout before building. Compare GET /api/version (commit) with the HTML build-commit meta tag. Unstamped containers report unknown. Check /api/ready and advancing /api/matches/demo lastSeq through the same origin as the browser. Health alone only proves HTTP liveness. Use the complete live supervisor for tunnels. A rich socket has ten seconds to supply its first synchronized snapshot before the browser retries with backoff.
 
 ## Run an existing setup
 
@@ -57,11 +71,12 @@ From the repository root with Node.js 24 and Docker running, start the services 
 
 ```sh
 docker compose up -d --wait
+npm run db:migrate
 npm run build
 npm run live
 ```
 
-Open **[localhost:3000](http://localhost:3000)**. The build step is only needed when the client changes or `client/dist` is missing. `npm run live` starts the API and WebSocket hub, simulator, Redis publisher and AI worker. Run it once. `npm start` starts only the API and hub.
+Open **[localhost:3000](http://localhost:3000)**. The build step is only needed when the client changes or `client/dist` is missing. `npm run live` starts the API and WebSocket hub, simulator, Redis publisher, win-estimate process and AI worker. Run it once. `npm start` starts only the API and hub.
 
 - **Watch** the demo without an account. The simulator targets one delivery every 2.5 seconds. Wides and no-balls advance the feed sequence, while only legal balls advance the over.
 - **Ask** “Who is the top scorer?” or “How many balls are left?” Answers use the current innings.
@@ -149,6 +164,8 @@ Use JSON request bodies. For protected routes send `Authorization: Bearer <token
 | `POST /api/matches/:id/ask` | Public | `{question}` → `{answer}` |
 | `POST /api/matches/:id/simulate` | Admin | Advance the match with the same engine as the scheduler |
 
+Additional match routes include GET /analytics and /probabilities, authenticated GET /profile and fan POST /community with cycleId and either emoji or choice (home, away, tie). Leaderboard scopes are lifetime (default), cycle and daily (UTC). GET /api/admin and POST /api/admin/sandbox require an admin. The sandbox takes home and away objects, each with a team id and an order array of eleven selected player IDs.
+
 ### WebSocket replay
 
 1. Fetch the match snapshot and render it. Use its `lastSeq` as the initial cursor.
@@ -156,7 +173,7 @@ Use JSON request bodies. For protected routes send `Authorization: Bearer <token
 3. Apply JSON messages with `"type":"ball"` in increasing numeric `seq` order. Save the cursor only after applying the delivery.
 4. On reconnect, send the last applied cursor. The hub reads committed deliveries from PostgreSQL in order before continuing live. Redis signals new writes. A periodic database check recovers missed signals.
 
-The web client adds `fans=1` to receive notifications to refresh chat and fan data. The default stream carries balls only. See [realtime operations](docs/REALTIME.md) for two-hub setup, backpressure and recovery.
+The web client adds `rich=1` to receive shared snapshots, commentary, chat, rankings, community activity and probability updates. Legacy `fans=1` hints remain supported. The default stream carries balls only. See [realtime operations](docs/REALTIME.md) for two-hub setup, backpressure and recovery.
 
 ## AI and browser features
 
@@ -164,7 +181,7 @@ The web client adds `fans=1` to receive notifications to refresh chat and fan da
 - **Ask the Match** maps questions to supported queries. SQL supplies the numbers. Unsupported questions receive a refusal. Raw model prose never reaches the fan.
 - **Moderation** combines local sentiment classification with an insult filter. Sarcasm, negative feedback and multilingual slang can be misclassified. Hosted inference uses explicit abuse classification.
 - **Hosted inference** takes precedence when configured. Set `AI_URL` to the full OpenAI-compatible chat completions endpoint, plus `AI_MODEL` and `AI_KEY`. This sends task inputs to that provider. If inference fails, commentary uses templates, supported questions can use SQL and chat submissions are blocked. The `ai_usage_logs` table records model, latency, available token counts and fallback status.
-- **Offline scorecard** requires a prior online visit. Cached scores may be stale until reconnection. Voice questions depend on browser speech recognition and microphone permission.
+- **Offline scorecard** requires a prior online visit. The service worker saves the last public score and up to ten previously opened historical cards. Cached scores may be stale until reconnection. Voice questions depend on browser speech recognition and microphone permission.
 - **Wicket alerts** require notification permission and Web Push support. Generate a key pair with the command below. Store the keys privately as `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`, set `VAPID_SUBJECT` to a contact URL and restart. Use localhost or HTTPS for browser features.
 
 ```sh
@@ -185,9 +202,15 @@ In `.env`, set `TEST_DATABASE_URL` to a copy of the database URL ending in `/kri
 | --- | --- |
 | `npm test` | Run contract, integration and unit tests with Node's test runner. |
 | `npm run benchmark` | Load seeded squads, close the pool and simulate 10,000 matches in memory. No match results are persisted. |
-| `npm run load:ws -- --clients=50 --duration=60` | Test a running local feed and reconnect probe. The script needs access to the same PostgreSQL database to compare receipts against committed balls. |
+| `npm run load:ws -- --clients=50 --duration=120` | Test a running local feed and reconnect probe. The script needs access to the same PostgreSQL database to compare receipts against committed balls. |
 
-### Recorded local results
+Run `npm run benchmark:analyst` with a local model, `npm run benchmark:odds` with seeded squads and `npm run benchmark:browser -- 4 24` with isolated test services. Chrome and playwright-core on the Node resolution path are required for the browser benchmark and `node --env-file=.env --test tests/browser/match.js`. The opt-in tests/browser/smoke.js requires SMOKE_ORIGIN pointing to a local test stack. It creates a fan and writes test activity.
+
+### Advanced branch results
+
+On 27 December 2026, 39 tests passed with zero skips. Chrome passed seven analysis widths, repeated transitions, replay, offline history and admin sandbox checks. The local production rehearsal delivered 2,400/2,400 WebSocket receipts to 50 clients over 120 seconds with a maximum latency of 47 ms. See [the measured results and outstanding checks](docs/ADVANCED-ROADMAP.md#phase-11--c5cc4c2).
+
+### Earlier submission results
 
 On 26 December 2026, **31 tests passed with zero skips** using PostgreSQL and Redis. The separate Chrome regression passed at 320, 390 and 1280 px, including delayed answers, history recovery and an offline scorecard reload. Speech and push inputs were simulated.
 
@@ -234,4 +257,22 @@ See the [architecture diagrams](ARCHITECTURE.md), [simulator guide](docs/SIMULAT
 - 26 December 2026 — Codex added prediction settlement, moderated chat, constrained Qwen inference, AI worker, the React match centre and browser features. Local tests used disposable schemas and the default demo. This run covered the local stack.
 - 26 December 2026 — Codex stabilized commentary, recaps, question scope and prediction startup, added Chrome and database regressions, and prepared local container deployment checks.
 
-- 27 December 2026 — Codex helped develop the Matchday branch, deploy the Azure build, check the public revision and advancing score, and prepare this reviewer guide.
+- 27 December 2026 — Codex implemented and tested the advanced branch. The [verification log](docs/ADVANCED-ROADMAP.md) tracks changes, local measurements and limitations.
+
+- 27 December 2026 — Codex redesigned the React client around an illustrated pavilion scoreboard, match-day navigation, win estimates and scorebook tables. The preview used simulated data in headless Chromium. No API or setup changes.
+
+- 27 December 2026 — Codex added Matchday, match switching, historical commentary and browser checks. The design walkthrough used sample data. A subsequent Chromium run used a temporary PostgreSQL database.
+
+- 27 December 2026 — Codex assisted with the Azure rollout, checked the public build and demo sequence, and revised the setup and reviewer guide.
+
+- 27 December 2026 — Codex integrated the admin controls and SportScore rooms with Matchday. Seven focused tests passed. An isolated PostgreSQL and Chromium check exercised the real feed, administrator access and prediction settlement. This is a local result.
+
+- 27 December 2026 — Codex assisted with the Azure release, public WebSocket probe, documentation and integration of the tested branch into main.
+
+## Matchday
+
+Open / for the match list. Select a fixture to open /?match=SLUG#Match. The selected stream (demo by default) uses the rich socket. Other score snapshots refresh every 15 seconds. Admin sandboxes are labelled separately. Search filters loaded team names. Older matches extends the results list. The History tab lists the selected stream's ten latest games.
+
+A completed game links to /?match=SLUG#History/CYCLE_UUID. GET /api/matches/:id/history includes innings scores and accepts scope=all for the combined results list. GET /api/matches/:id/commentary?cycleId=UUID returns ordered deliveries from that stream and cycle with stored commentary or a factual fallback. Offline scorecards remain scoped to demo. Manrope and Barlow Condensed are bundled under the included OFL licenses. Run all migrations, including 012 for real cricket rooms.
+
+The West Indies team uses the [traditional cricket flag](https://commons.wikimedia.org/wiki/File:WestIndiesCricketFlagPre1999.svg) from Wikimedia Commons (public domain).

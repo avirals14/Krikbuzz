@@ -9,6 +9,10 @@
     "scripts": {
         "simulator": "node --env-file-if-exists=.env server/src/simulation/cli.js",
         "simulator:once": "npm run simulator -- --once",
+        "odds": "node --env-file-if-exists=.env server/src/odds/cli.js",
+        "benchmark:analyst": "node --env-file-if-exists=.env benchmarks/analyst.js",
+        "benchmark:odds": "node --env-file-if-exists=.env benchmarks/odds.js",
+        "benchmark:browser": "node --env-file-if-exists=.env benchmarks/browser.js",
         "benchmark:db": "node --env-file-if-exists=.env benchmarks/database.js",
         "benchmark": "node --env-file-if-exists=.env benchmarks/matches.js",
         "publisher": "node --env-file-if-exists=.env server/src/realtime/publisher.js",

@@ -27,7 +27,7 @@ async function stats(db, id, b, maiden) {
      Number(b.extraType==='NB'),Number(maiden)]);
 }
 
-export async function deliver(pool, slug, { slot, random = Math.random, ms = interval() } = {}) {
+export async function deliver(pool, slug, { actor, slot, random = Math.random, ms = interval() } = {}) {
   return transaction(pool, async db => {
     if (slot) {
       const lock = await db.query('SELECT pg_try_advisory_xact_lock(72419832,hashtext($1)) AS won',[slug]);
@@ -101,6 +101,7 @@ export async function deliver(pool, slug, { slot, random = Math.random, ms = int
       [m.id,next.seq,JSON.stringify(payloads)]);
     const base = slot && now.getTime()-slot.due < ms/2 ? slot.due : now.getTime();
     await db.query('UPDATE matches SET next_delivery_at=$2 WHERE id=$1',[m.id,new Date(base+ms)]);
+    if(actor) await db.query("INSERT INTO admin_actions(actor,action,match_id,seq) VALUES($1,'simulate',$2,$3)",[actor,m.id,next.seq]);
     return ball;
   });
 }

@@ -1,3 +1,6 @@
+import { sportScoreRouter } from './integrations/sportscore.js';
+import {execFileSync} from 'node:child_process';
+import {operations} from './operations.js';
 import { attachHub } from './realtime/hub.js';
 import { fanRouter } from './fans/routes.js';
 import { fileURLToPath } from 'node:url';
@@ -7,8 +10,16 @@ import { createServer } from 'node:http';
 import { createAuthRouter } from './auth/routes.js';
 import { createPool } from './db/pool.js';
 
+function revision() {
+  try {
+    const sha = process.env.BUILD_SHA || execFileSync('git', ['rev-parse','HEAD'], {encoding:'utf8'}).trim();
+    return /^[a-f0-9]{40}$/.test(sha) ? sha : 'unknown';
+  } catch { return 'unknown'; }
+}
+const commit = revision();
+
 // Dependencies can be supplied by tests or by another process hosting the app.
-export function createApp({ pool = createPool(), jwtSecret = process.env.JWT_SECRET, redis } = {}) {
+export function createApp({ pool = createPool(), jwtSecret = process.env.JWT_SECRET, redis, sportscore } = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.use((req, res, next) => {
@@ -17,6 +28,7 @@ export function createApp({ pool = createPool(), jwtSecret = process.env.JWT_SEC
   });
   app.use(express.json({ limit: '16kb' }));
   app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
+  app.get('/api/version', (_req, res) => res.json({ commit }));
   app.get('/api/ready', async (_req, res) => {
     try {
       const { rows: [demo] } = await pool.query(
@@ -28,6 +40,8 @@ export function createApp({ pool = createPool(), jwtSecret = process.env.JWT_SEC
     } catch { /* Keep driver details private. */ }
     res.status(503).json({ status: 'unavailable' });
   });
+  app.use('/api/live',sportScoreRouter(sportscore,{pool,jwtSecret}));
+  app.use('/api/admin',operations({pool,jwtSecret,redis}));
   app.use('/api/matches', matchesRouter({ pool, jwtSecret }));
   app.use('/api/matches', fanRouter({pool,jwtSecret,redis}));
   app.use(express.static(fileURLToPath(new URL('../../client/dist/',import.meta.url))));

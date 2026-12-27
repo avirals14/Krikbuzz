@@ -1,19 +1,45 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 350" preserveAspectRatio="xMaxYMax slice">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 490 340" width="490" height="340">
 <defs>
-<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#3558bd"/><stop offset=".5" stop-color="#9b86dc"/><stop offset=".78" stop-color="#ff9768"/></linearGradient>
-<linearGradient id="fade"><stop stop-color="#10244d"/><stop offset=".4" stop-color="#10244d" stop-opacity=".87"/><stop offset=".87" stop-color="#142857" stop-opacity=".04"/></linearGradient>
-<pattern id="crowd" width="25" height="13" patternUnits="userSpaceOnUse"><path stroke="#a2b9ff" stroke-width="2" d="M1 4h3m9 4h4m5 3h2M9 1h3"/><path stroke="#ffc9ac" stroke-width="2" d="M6 8h3m9-5h3"/></pattern>
-<pattern id="lamps" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r="3.5" fill="white"/></pattern>
-<g id="tower"><path d="M-9 220L-4 0H4L9 220M-6 22L6 48L-6 74L6 100L-6 126L6 152L-6 178" fill="none" stroke="#17295f" stroke-width="5"/><g transform="rotate(12)"><rect x="-42" y="-22" width="84" height="44" rx="4" fill="#203663"/><rect x="-40" y="-20" width="80" height="40" fill="url(#lamps)"/></g></g>
+ <radialGradient id="hide" cx=".35" cy=".24" r=".8">
+  <stop stop-color="#ff9471"/><stop offset=".25" stop-color="#fb4b32"/><stop offset=".52" stop-color="#de2419"/><stop offset=".77" stop-color="#930916"/><stop offset=".96" stop-color="#3e0611"/><stop offset="1" stop-color="#721920"/>
+ </radialGradient>
+ <radialGradient id="shine"><stop stop-color="#fff5d8" stop-opacity=".5"/><stop offset="1" stop-color="#ffb499" stop-opacity="0"/></radialGradient>
+ <linearGradient id="thread" x2="0" y2="1"><stop stop-color="#ffd8a4"/><stop offset=".32" stop-color="#fff5cd"/><stop offset=".8" stop-color="#ffc18f"/><stop offset="1" stop-color="#ae5c4e"/></linearGradient>
+ <linearGradient id="fade"><stop stop-color="#181717"/><stop offset=".5" stop-color="#181717" stop-opacity="0"/></linearGradient>
+ <pattern id="dots" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.3" fill="#d7bfb1" opacity=".38"/></pattern>
+ <filter id="leather"><feTurbulence type="fractalNoise" baseFrequency=".59" numOctaves="3" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter>
+ <clipPath id="crop"><circle r="102"/></clipPath>
+ <path id="seam" d="M-2-102C-84-92-89 79-2 102" fill="none"/>
+ <g id="stitch" fill="none" stroke-linecap="round">
+  <use xlink:href="#seam" stroke="#490609" stroke-width="4.3" stroke-dasharray="3 5" opacity=".75"/>
+  <use xlink:href="#seam" stroke="url(#thread)" stroke-width="2.6" stroke-dasharray="3 5" transform="translate(0 -1)"/>
+ </g>
 </defs>
-<path fill="url(#sky)" d="M0 0h800v350H0z"/><circle cx="638" cy="190" r="57" fill="#ffdbab"/>
-<path d="M405 143h100l43-8h103l-61 6h-40l-80 7M690 98h110v-15l-54 9" fill="#f5cee2" opacity=".4"/>
-<use href="#tower" transform="translate(513 119) scale(.52)"/><use href="#tower" transform="translate(742 69) scale(.93)"/>
-<path fill="#344779" d="M340 217h250v-14h18v-14h16v22h46v-13h26v-20h32v33h72v81H340"/>
-<path fill="#24386f" d="M300 200Q530 275 800 154V350H300"/><path fill="url(#crowd)" d="M300 210Q530 289 800 167V290H300"/>
-<path d="M320 217Q530 292 820 156" stroke="#151f50" stroke-width="15" fill="none"/><path d="M320 211Q530 286 820 150" stroke="#ccc6fa" stroke-width="4" fill="none"/>
-<path d="M320 258Q550 312 820 206" stroke="#182757" stroke-width="11" fill="none"/>
-<path d="M320 259Q550 313 820 207" stroke="#ffeece" stroke-dasharray="25 5" stroke-width="3" fill="none"/>
-<ellipse cx="550" cy="339" rx="390" ry="64" fill="#499683" stroke="#ffdcc6" stroke-width="6"/>
-<ellipse cx="550" cy="344" rx="260" ry="47" fill="#68ae8e"/><path d="M502 323h95l30 24H475z" fill="#dbc58c"/>
-<path fill="url(#fade)" d="M0 0h800v350H0z"/></svg>
+<g transform="translate(301 168) rotate(-32)">
+ <circle r="222" fill="url(#dots)"/>
+ <g fill="none" stroke="#ffddd0" opacity=".35"><circle r="198"/><circle r="167"/><circle r="153"/></g>
+ <path d="M-390-85L241-116 280-89-390-66M-290 103L241 66 241 84Z" fill="#f14731"/>
+ <path fill="#ff8461" d="M-360 76L160 50 249 58Z"/>
+ <path d="M-300-49H259M-259 106H202M-220-121H202" stroke="#fff3d1" opacity=".7"/>
+ <path fill="#ff5932" d="M-350-8L-15-55 66 42-236 55Z"/>
+ <circle r="130" fill="#ff5838"/><circle r="126" stroke="#762515" fill="none"/>
+ <g transform="rotate(-17)">
+  <circle r="102" fill="url(#hide)" stroke="#5d1113" stroke-width="2"/>
+  <g clip-path="url(#crop)">
+   <path d="M45-107Q91-5 48 112" fill="none" stroke="#46060e" stroke-width="2" opacity=".6"/>
+   <path d="M47-107Q94-5 50 112" fill="none" stroke="#ff9e6a" opacity=".55"/>
+   <rect x="-105" y="-105" width="210" height="210" filter="url(#leather)" opacity=".3" style="mix-blend-mode:soft-light"/>
+   <ellipse cx="-18" cy="-61" rx="50" ry="23" fill="url(#shine)"/>
+   <use xlink:href="#seam" stroke="#710911" stroke-width="5"/>
+   <use xlink:href="#seam" stroke="#ff8760" stroke-width="1.4" x="2"/>
+   <use xlink:href="#stitch" transform="translate(0 -1) scale(.72 1.022)"/>
+   <use xlink:href="#stitch" transform="scale(.82 1.014)"/>
+   <use xlink:href="#stitch" transform="scale(.92 1.008)"/>
+   <use xlink:href="#stitch" transform="scale(1.08 .99)"/>
+   <use xlink:href="#stitch" transform="scale(1.18 .98)"/>
+   <use xlink:href="#stitch" transform="scale(1.28 .96)"/>
+  </g>
+ </g>
+</g>
+<path fill="url(#fade)" d="M0 0h490v340H0z"/>
+</svg>

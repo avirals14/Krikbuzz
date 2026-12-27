@@ -1,3 +1,4 @@
+import {observe} from './operations.js';
 import { connection } from './realtime/redis.js';
 import { warmModel } from './fans/model.js';
 import { createAppServer } from './app.js';
@@ -13,6 +14,7 @@ const pool = createPool(process.env.DATABASE_URL);
 const redis=connection();
 warmModel();
 const server = createAppServer({ pool, redis, realtime:{subscriber:connection()} }).listen(port, () => console.log('Listening on port', port));
+observe(pool,server);
 async function shutdown() {
   server.hub.close();
   redis.disconnect();
