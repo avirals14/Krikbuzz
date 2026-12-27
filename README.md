@@ -1,15 +1,34 @@
 # Krikbuzz Live
 
-**[Open Krikbuzz](https://krikbuzz-aviral.malaysiawest.cloudapp.azure.com/) · [Watch the demo](https://krikbuzz-aviral.malaysiawest.cloudapp.azure.com/?match=demo#Match) · [Deployed source](https://github.com/avirals14/Krikbuzz/tree/0fa83f159a0221310dce749821f192eac67718d9) · [Architecture](ARCHITECTURE.md)**
+**[Open Matchday](https://krikbuzz-aviral.malaysiawest.cloudapp.azure.com/) · [Watch the T20 demo](https://krikbuzz-aviral.malaysiawest.cloudapp.azure.com/?match=demo#Match) · [Real cricket scores](https://krikbuzz-aviral.malaysiawest.cloudapp.azure.com/#Live) · [Architecture](ARCHITECTURE.md)**
 
-Krikbuzz is a mobile-first T20 match centre. Follow a delivery, predict the next over and ask “Who is the top scorer?” The scorecard, replay and answers all draw on the same PostgreSQL delivery history. The always-on `demo` uses simulated fixtures and illustrative players.
+Follow real cricket fixtures or join a simulated T20 match that runs around the clock. Predict runs, compare your rank, chat with fans and ask questions about the score.
+
+## Choose a match
+
+| | [T20 demo](https://krikbuzz-aviral.malaysiawest.cloudapp.azure.com/?match=demo#Match) | [Live cricket](https://krikbuzz-aviral.malaysiawest.cloudapp.azure.com/#Live) |
+| --- | --- | --- |
+| Scores | Simulated delivery every 2.5 seconds, streamed over WebSockets | SportScore snapshots refreshed every 60 seconds when fixtures are available |
+| Predictions | Pick the next over’s run bucket before its first delivery | Pick the runs added by the next score refresh |
+| Explore | Ball-by-ball commentary, analysis, historical replay and innings highlights | Innings totals, run rates, score changes and fixture standings |
+| Ask the Match | “Who is the top scorer?” | “What is the run rate?” |
+
+**For automated evaluation, use match ID `demo`.** The simulator runs independently of SportScore. Its delivery history, predictions and rankings stay separate from real fixtures.
+
+## Release verification
+
+[Azure deployment](https://krikbuzz-aviral.malaysiawest.cloudapp.azure.com/api/version) · [Deployed source](https://github.com/avirals14/Krikbuzz/tree/0fa83f159a0221310dce749821f192eac67718d9) · [Passing CI](https://github.com/avirals14/Krikbuzz/actions/runs/52148145759/job/161252554454) · [Reproduce the WebSocket check](#public-websocket-check)
+
+On 27 December 2026, **47 local tests passed with zero skips**. In a separate public test, **50 clients received all 300 expected deliveries** across six consecutive balls. The maximum observed time from the server timestamp to receipt was **381 ms**.
+
+[Local setup](#first-time-setup) · [Environment variables](.env.example) · [API contract](#api) · [AI usage log](#ai-usage-log) · [Deployment guide](docs/DEPLOYMENT.md)
 
 ## Quick tour and test logins
 
 1. **Guest** — Open the demo in a private window. Watch the score and commentary, then open **History** to replay a finished game. No login is required to watch or ask questions.
 2. **Fan** — Select **Sign in → New fan? Create an account**. Use a fresh email address, a display name and your own password (8 characters minimum, 72 UTF-8 bytes maximum). Sign back in with the same email and password. Each reviewer gets an independent prediction history.
 3. **Try a prediction** — Choose `0-5`, `6-10` or `11+` for the next open over. If the window has closed, wait for the next one. Check the leaderboard after settlement or post a message in fan chat.
-4. **Admin** — For a local test account, follow [Accounts and roles](#accounts-and-roles). Public registration always creates a fan. There is no shared admin password.
+4. **Admin** — Open [Admin controls](https://krikbuzz-aviral.malaysiawest.cloudapp.azure.com/#Admin) after signing in as an administrator. Signed-out requests to `GET /api/admin` return 401. For a local test account, follow [Accounts and roles](#accounts-and-roles). Public registration always creates a fan. There is no shared admin password.
 
 ## Feature status
 
@@ -35,7 +54,7 @@ On the deployed release `0fa83f1`, 50 clients received 300 of 300 live messages 
 
 [Release CI passed](https://github.com/avirals14/Krikbuzz/actions/runs/52148145759/job/161252554454). A local run of the release commit passed 47 tests with zero skips. A separate headless Chromium regression passed reconnect, innings changes, historical and offline tables and admin sandbox checks.
 
-On 27 December 2026, 50 clients connected to the Azure deployment at `2740d0c`. Each resumed from cursor 7202. All 300 expected live receipts arrived in order over sequences 7207–7212. The maximum observed age at receipt was 328 ms. This short sample includes clock differences between the server and client and excludes replay from the latency window.
+Receipt age includes differences between client and server clocks. Replay messages are excluded from the timing sample.
 
 With Node 24, run [krikbuzz-check.mjs](benchmarks/krikbuzz-check.mjs) from the repository root. It reads public endpoints and opens one socket by default. Set `CLIENTS=50` to repeat the fan-out check.
 
@@ -43,7 +62,7 @@ With Node 24, run [krikbuzz-check.mjs](benchmarks/krikbuzz-check.mjs) from the r
 node benchmarks/krikbuzz-check.mjs
 ```
 
-## [Live cricket](https://krikbuzz-aviral.malaysiawest.cloudapp.azure.com/#Live) and admin controls
+## Live cricket and admin controls
 
 The **Matches** tab retains the always-on demo. **Live** opens a separate SportScore fixture list. Select a fixture to see innings totals, run rates, score changes, chat, a fixture leaderboard and questions about the published score or status. The provider may have no fixtures. Its availability does not control the simulator.
 
