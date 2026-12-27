@@ -192,7 +192,8 @@ test('Chrome: reset answers across real transitions, recover history, cache scor
   const {rows:[user]}=await pool.query("INSERT INTO users(email,name,password_hash,role) VALUES('operator@example.com','Operator','fixture','admin') RETURNING id,name,email,role");
   await page.evaluate(f=>localStorage.setItem('fan',JSON.stringify(f)),{user,token:issueToken(user.id,'b'.repeat(40)),expires:Date.now()+60000});
   await page.reload();
-  await click('Operator');
+  assert.equal(await page.locator('header').getByText('Operator').count(),0);
+  await click('Open profile');
   await click('Create sandbox');
   await click('Bowl one delivery');
   await page.locator('article').filter({hasText:'sandbox-'}).filter({hasText:/Innings 1 .*#1sandbox-/}).waitFor();

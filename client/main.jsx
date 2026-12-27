@@ -239,7 +239,8 @@ function App() {
             <Bell />
           </button>
           <button
-            className="login"
+            className={fan ? "icon account" : "login"}
+            aria-label={fan ? "Open profile" : "Sign in"}
             title={fan ? 'Profile' : 'Sign in'}
             onClick={() => {
               if (!fan) return show(true);
@@ -247,7 +248,7 @@ function App() {
             }}
           >
             <UserRound />
-            {fan?.user.name || 'Sign in'}
+            {!fan && 'Sign in'}
           </button>
         </div>
       </header>
@@ -516,6 +517,7 @@ function App() {
                     login={() => show(true)}
                   />
                   <Community
+                    Flag={Flag}
                     key={m.cycleId}
                     data={community}
                     prediction={u?.prediction}

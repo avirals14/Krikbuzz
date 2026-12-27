@@ -1,3 +1,4 @@
+import { Flame, HandHeart, Zap, HeartCrack, Equal, Check, Trophy } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import { api } from './api.js';
 
@@ -52,12 +53,23 @@ export function Performance({ board }) {
     </>
   );
 }
-export function Community({ data, m, fan, login, prediction }) {
+const reactions = [
+  ['🔥', Flame, 'Fire'],
+  ['👏', HandHeart, 'Support'],
+  ['😮', Zap, 'Wow'],
+  ['💔', HeartCrack, 'Heartbreak'],
+];
+export function Community({ data, m, fan, login, prediction, Flag }) {
+  const [voting, setVoting] = useState(false);
+  const voteKey = fan && 'vote:' + fan.user.id + ':' + m.cycleId;
+  const voted = voteKey && localStorage.getItem(voteKey);
   const [message, set] = useState('');
   async function act(body) {
     if (!fan) return login();
+    if (body.choice) setVoting(true);
     try {
       await api('/community', { cycleId: m.cycleId, ...body });
+      if (body.choice) localStorage.setItem(voteKey, body.choice);
       set(body.choice ? 'Vote counted' : 'Reaction sent');
     } catch (e) {
       set(
@@ -65,28 +77,59 @@ export function Community({ data, m, fan, login, prediction }) {
           ? 'Vote unavailable or already recorded.'
           : 'Could not react. Try again in a few seconds.',
       );
+    } finally {
+      if (body.choice) setVoting(false);
     }
   }
   if (data?.cycleId !== m.cycleId) return null;
+  const votes = Object.values(data.votes ?? {}).reduce((a, b) => a + b, 0);
   const total = Object.values(data.picks ?? {}).reduce((sum, n) => sum + n, 0);
   return (
     <section className="box community">
       <h2>In the stands</h2>
       <p>Reactions · last ten seconds</p>
-      <div className="plot-controls">
-        {['🔥', '👏', '😮', '💔'].map((emoji) => (
-          <button key={emoji} onClick={() => act({ emoji })}>
-            {emoji} {data.reactions?.[emoji] ?? 0}
+      <div className="reactions">
+        {reactions.map(([emoji, Icon, label]) => (
+          <button
+            key={emoji}
+            title={label}
+            aria-label={label + ' reaction, ' + (data.reactions?.[emoji] ?? 0)}
+            onClick={() => act({ emoji })}
+          >
+            <Icon size={19} aria-hidden="true" />
+            {data.reactions?.[emoji] ?? 0}
           </button>
         ))}
       </div>
-      <p>Who will win? One vote per fan</p>
-      <div className="plot-controls">
-        {['home', 'away', 'tie'].map((choice, i) => (
-          <button key={choice} onClick={() => act({ choice })}>
-            {m.teams[i]?.name ?? 'Tie'} · {data.votes?.[choice] ?? 0}
-          </button>
-        ))}
+      <div className="winner-poll">
+        <h3>
+          <Trophy size={17} />
+          Who will win?
+        </h3>
+        <p>
+          {voted ? 'Your vote is in' : 'Choose one outcome'} · {votes}{' '}
+          {votes === 1 ? 'vote' : 'votes'}
+        </p>
+        {['home', 'away', 'tie'].map((choice, i) => {
+          const name = m.teams[i]?.name ?? 'Tie';
+          const count = data.votes?.[choice] ?? 0;
+          const share = votes ? Math.round((100 * count) / votes) : 0;
+          return (
+            <button
+              key={choice}
+              aria-label={name + (i === 2 ? ', ' : ' to win, ') + count + ' votes'}
+              aria-pressed={voted === choice}
+              disabled={!!voted || voting}
+              onClick={() => act({ choice })}
+            >
+              <i style={{ width: share + '%' }} />
+              {i === 2 ? <Equal size={18} /> : <Flag team={name} />}
+              <strong>{name}</strong>
+              {votes > 0 && <span>{share}%</span>}
+              <b>{voted === choice && <Check size={13} />}</b>
+            </button>
+          );
+        })}
       </div>
       <small role="status">{message}</small>
       {prediction?.cycleId === m.cycleId && (
@@ -96,13 +139,15 @@ export function Community({ data, m, fan, login, prediction }) {
             <p>No predictions yet for this over.</p>
           ) : (
             <dl>
-              {['0-5', '6-10', '11+'].map(bucket => {
+              {['0-5', '6-10', '11+'].map((bucket) => {
                 const count = data.picks[bucket] ?? 0;
                 return (
                   <div key={bucket}>
                     <dt>{bucket.replace('-', '–')} runs</dt>
                     <dd>
-                      <span aria-hidden="true"><i style={{width: (count / total) * 100 + '%'}} /></span>
+                      <span aria-hidden="true">
+                        <i style={{ width: (count / total) * 100 + '%' }} />
+                      </span>
                       {count} {count === 1 ? 'pick' : 'picks'}
                     </dd>
                   </div>

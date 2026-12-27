@@ -2,6 +2,7 @@ import React, { useRef, useState, useEffect } from 'react';
 import {
   ChevronRight,
   Target,
+  CheckCircle2,
   X,
   ArrowUpRight,
   Send,
@@ -99,31 +100,51 @@ export function Prediction({ p, fan, login, match }) {
     <section className="box predict">
       <h2>
         <Target />
-        Predict the over <small>+10 pts</small>
+        Predict the over {p && <small>Over {p.over}</small>}
       </h2>
       {p ? (
         <>
-          <p>
-            How many runs in <b>over {p.over}</b>?
-          </p>
           <div className="pick-time">
-            <Timer />
-            {p.over === match.currentOver
-              ? 'Locks on the next delivery'
-              : left + (left === 1 ? ' ball' : ' balls') + ' left to predict'}
+            {stored ? (
+              <>
+                <CheckCircle2 />
+                Your pick is locked
+              </>
+            ) : (
+              <>
+                <Timer />
+                {p.over === match.currentOver
+                  ? 'Locks on the next delivery'
+                  : left + (left === 1 ? ' ball' : ' balls') + ' left to predict'}
+              </>
+            )}
           </div>
           <div className="prediction-actions">
             <div className="choices">
-              {['0-5', '6-10', '11+'].map((x) => (
+              {['0-5', '6-10', '11+'].map((x, i) => (
                 <button
                   key={x}
                   disabled={!!stored || busy}
                   aria-pressed={(stored || pick) === x}
                   onClick={() => choose(x)}
                 >
-                  {x}
+                  <span className="run-meter" aria-hidden="true">
+                    {[0, 1, 2].map((n) => (
+                      <i key={n} data-lit={n <= i} />
+                    ))}
+                  </span>
+                  <b>{x}</b>
+                  <small>runs</small>
                 </button>
               ))}
+            </div>
+            <div className="pick-points">
+              <span>
+                Exact pick <b>+10 pts</b>
+              </span>
+              <span>
+                Adjacent <b>+3 pts</b>
+              </span>
             </div>
             <button
               className="primary"
@@ -137,7 +158,7 @@ export function Prediction({ p, fan, login, match }) {
                   : fan
                     ? 'Lock prediction'
                     : 'Sign in to predict'}{' '}
-              <ChevronRight size={17} />
+              {stored ? <CheckCircle2 size={17} /> : <ChevronRight size={17} />}
             </button>
           </div>
           {!stored && msg && <p role="status">{msg}</p>}

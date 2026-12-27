@@ -32,9 +32,9 @@ test('local production stack: signup, predict, moderate chat and ask', async (t)
   await submit('/signup', 201, () => click('Create account'));
   await click('6-10');
   await submit('/predictions', 201, () => click('Lock prediction'));
-  await submit('/community', 201, () => page.getByRole('button', { name: /🔥/ }).click());
+  await submit('/community', 201, () => page.getByRole('button', { name: /^Fire reaction/ }).click());
   await page.getByText('Reaction sent').waitFor();
-  await submit('/community', 201, () => page.getByRole('button', { name: /^Tie ·/ }).click());
+  await submit('/community', 201, () => page.getByRole('button', { name: /^Tie,/ }).click());
   await page.getByText('Vote counted').waitFor();
   const cheer = 'Great shot! ' + String(Date.now()).slice(-3);
   await page.getByLabel('Chat message').fill(cheer);
