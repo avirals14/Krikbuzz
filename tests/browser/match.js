@@ -163,20 +163,20 @@ test('Chrome: reset answers across real transitions, recover history, cache scor
   await click('Create result card');
   await wait('Save result image');
   await click('Replay match');
-  await wait('Replay · #1 ·');
+  await page.locator('.timeline h3').filter({hasText:/Replay · Innings 1 · .*\(0\.1\)/}).waitFor();
   await click('Next');
-  await wait('Replay · #2 ·');
+  await page.locator('.timeline h3').filter({hasText:/Replay · Innings 1 · .*\(0\.2\)/}).waitFor();
   await click('Previous');
   await page.getByLabel('Replay question').fill('How many balls are left?');
   await click('Ask replay');
   await wait('Replay · 119 balls left');
   await click('10×');
   await click('Play');
-  await wait('Replay · #2 ·');
+  await page.locator('.timeline h3').filter({hasText:/Replay · Innings 1 · .*\(0\.2\)/}).waitFor();
   await click('Pause');
   await page.locator('.replay-settings summary').click();
   await click('Innings 2 Over 1');
-  await wait('Replay · #121 ·');
+  await page.locator('.timeline h3').filter({hasText:/Replay · Innings 2 · .*\(0\.1\)/}).waitFor();
   await click('Return to live');
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   await page.context().setOffline(true);
@@ -197,7 +197,7 @@ test('Chrome: reset answers across real transitions, recover history, cache scor
   await click('Admin controls');
   await click('Create sandbox');
   await click('Bowl one delivery');
-  await page.locator('article').filter({hasText:'sandbox-'}).filter({hasText:/Innings 1 .*#1sandbox-/}).waitFor();
+  await page.locator('article').filter({hasText:/Innings 1 .*Sandbox/}).waitFor();
   assert.equal(await page.evaluate(async()=>!!await caches.match('/api/admin')),false);
   assert.deepEqual(errors, []);
   t.diagnostic(

@@ -229,7 +229,7 @@ export function Talk({ chat, fan, login, failed, scope, jump, livePath }) {
       if (request.signal.aborted) return;
       if (ask) {
         context.current = r.context;
-        finish({ answer: r.answer, through: r.evidence?.through });
+        finish({ answer: r.answer.replace(/#\d+\s+/g, "") });
       } else type('');
     } catch (e) {
       if (!request.signal.aborted) {
@@ -281,7 +281,6 @@ export function Talk({ chat, fan, login, failed, scope, jump, livePath }) {
                 <div className="answer-bubble">
                   <b>Krikbuzz AI</b>
                   {turn.error || turn.answer || 'Checking the scorecard…'}
-                  {turn.through && <small>Through #{turn.through}</small>}
                 </div>
               </div>
             ))}

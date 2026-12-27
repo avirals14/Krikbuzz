@@ -128,8 +128,7 @@ export function Operations() {
                 {m.innings
                   ? 'Innings ' + m.innings + ' · ' + m.runs + '/' + m.wickets
                   : 'Scheduled'}{' '}
-                · #{m.last_seq}
-                <p>{m.slug}</p>
+                <p>{m.slug.startsWith('sandbox-') ? 'Sandbox' : 'Demo'}</p>
                 {m.slug.startsWith('sandbox-') && (
                   <button
                     disabled={busy}

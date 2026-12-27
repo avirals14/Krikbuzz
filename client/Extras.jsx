@@ -135,7 +135,7 @@ export function AdminPage({ match }) {
     try {
       const ball = await api('/simulate', {});
       setFeedback({
-        text: `Delivery ${ball.seq} recorded · ${ball.score.runs}/${ball.score.wickets}`,
+        text: `Delivery recorded · ${ball.score.runs}/${ball.score.wickets}`,
         error: false,
       });
     } catch (error) {
@@ -150,7 +150,7 @@ export function AdminPage({ match }) {
         <ShieldCheck /> Admin controls
       </h2>
       <p>
-        Advance {match.teams.map((t) => t.name).join(' vs ')} ({match.id}) by one simulated
+        Advance {match.teams.map((t) => t.name).join(' vs ')} by one simulated
         delivery. {match.id === 'demo' && 'The automatic simulator stays on.'}
       </p>
       <div className="admin-stats">
@@ -165,10 +165,6 @@ export function AdminPage({ match }) {
           <strong>
             {match.innings} · {match.score.overs} overs
           </strong>
-        </div>
-        <div>
-          <small>Delivery sequence</small>
-          <strong>{match.lastSeq}</strong>
         </div>
       </div>
       <button className="primary admin-action" onClick={advance} disabled={busy}>

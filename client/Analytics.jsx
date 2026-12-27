@@ -169,10 +169,7 @@ export function Analysis({ a, names }) {
       <h3>
         Innings {a.innings} · {a.totals.runs}/{a.totals.wickets}
       </h3>
-      <small>
-        Through delivery #{a.seq}{' '}
-        {a.projection != null && !a.done ? ' · At this pace ' + a.projection + ' runs' : ''}
-      </small>
+      {a.projection != null && !a.done && <small>At this pace {a.projection} runs</small>}
       <Series a={a} />
       <dl className="innings-metrics">
         <div><dt>Boundaries</dt><dd>{pct(a.totals.boundaryPct)}</dd></div>
@@ -198,7 +195,7 @@ export function Analysis({ a, names }) {
         ))}
         {a.wickets.map((w) => (
           <p key={w.seq}>
-            {w.runs}/{w.wickets} · {name(w.id)} · #{w.seq}
+            {w.runs}/{w.wickets} · {name(w.id)}
           </p>
         ))}
       </details>
@@ -232,12 +229,12 @@ export function Analysis({ a, names }) {
         )}
         {a.milestones.map((p) => (
           <p key={p.seq}>
-            #{p.seq} · {name(p.id)} reached {p.mark} {p.unit}
+            {name(p.id)} reached {p.mark} {p.unit}
           </p>
         ))}
         {a.turningPoints.map((p) => (
           <p key={p.seq + p.event}>
-            #{p.seq} · {p.event}
+            {p.event}
           </p>
         ))}
       </details>
@@ -301,7 +298,7 @@ export function Analytics({ card, live, probability: p }) {
     <section className="card">
       {live && p?.cycleId === live.cycleId && p.seq <= live.lastSeq && (
         <div className="analysis">
-          <h3>Win estimate · #{p.seq}</h3>
+          <h3>Win estimate</h3>
           <p>
             {live.teams[0].name} {(100 * p.home).toFixed(1)}% · Tie {(100 * p.tie).toFixed(1)}% ·{' '}
             {live.teams[1].name} {(100 * p.away).toFixed(1)}%
@@ -314,7 +311,7 @@ export function Analytics({ card, live, probability: p }) {
             <p>
               {p.turningPoint ? 'Large swing · ' : ''}
               {live.teams[0].name} {p.delta >= 0 ? '+' : ''}
-              {(100 * p.delta).toFixed(1)} percentage points on #{p.seq}
+              {(100 * p.delta).toFixed(1)} percentage points
             </p>
           )}
         </div>

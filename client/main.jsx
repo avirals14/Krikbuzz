@@ -510,7 +510,7 @@ function App() {
                               : 'Highlights arrive at the end of the innings.'}
                         </h3>
                         {recap?.highlights.map((h) => (
-                          <p key={h}>{h}</p>
+                          <p key={h}>{h.replace(/^#\d+\s*·\s*/, "")}</p>
                         ))}
                       </div>
                     )}

@@ -154,7 +154,7 @@ function Spotlight({ m, card, Flag, status, probability }) {
         {odds && (
           <div className="odds">
             <div className="cap">
-              Win estimate <span>#{odds.seq}</span>
+              Win estimate
             </div>
             <div className="rail">
               <i style={{ width: odds.home * 100 + '%' }} />

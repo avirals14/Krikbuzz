@@ -14,7 +14,7 @@ export function Forecast({ match, probability: p, inspect }) {
       <span className="caption">
         Win estimate{' '}
         <span>
-          Ball #{p.seq} <ArrowUpRight size={14} />
+          <ArrowUpRight size={14} />
         </span>
       </span>
       <span className="forecast-labels">

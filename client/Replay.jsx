@@ -45,7 +45,7 @@ export function Scenario({ scope = {}, pause = () => {} }) {
     set('');
     try {
       const r = await api('/ask', { question, ...scope });
-      set(r.answer + (r.evidence?.through ? ' · through #' + r.evidence.through : ''));
+      set(r.answer.replace(/#\d+\s+/g, ""));
     } catch (e) {
       set(e.message);
     } finally {
@@ -218,7 +218,7 @@ function Timeline({ fixture, TeamName }) {
   return (
     <div className="timeline">
       <h3>
-        Replay · #{b.seq} · {b.score.runs}/{b.score.wickets} ({b.score.overs})
+        Replay · Innings {b.innings} · {b.score.runs}/{b.score.wickets} ({b.score.overs})
       </h3>
       <p>
         {meta.names[b.striker]} · {b.isWicket ? 'Wicket' : b.totalRuns + ' runs'} {b.extraType}
