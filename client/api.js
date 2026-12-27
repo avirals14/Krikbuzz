@@ -1,4 +1,6 @@
-export const endpoints = '/api/matches/demo';
+const slug = new URLSearchParams(location.search).get('match');
+export const matchId = /^[a-zA-Z0-9_-]+$/.test(slug || '') ? slug : 'demo';
+export const endpoints = '/api/matches/' + encodeURIComponent(matchId);
 export const saved = () => {
   const f = JSON.parse(localStorage.getItem('fan') || 'null');
   if (f?.expires > Date.now()) return f;

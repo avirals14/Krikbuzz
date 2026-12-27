@@ -1,8 +1,9 @@
+import { Commentary } from './Board.jsx';
 import { ResultCard } from './Community.jsx';
 import React, { useState, useEffect } from 'react';
 import { api } from './api.js';
 import { analyse } from '../shared/analytics.js';
-import { Analysis } from './Analytics.jsx';
+import { Analysis, Analytics as ArchiveAnalysis } from './Analytics.jsx';
 import { Card } from './Card.jsx';
 
 function atCursor(a, names, facts) {
@@ -121,29 +122,51 @@ function FinalReport({ past }) {
 }
 export function Archive({ past, back }) {
   const [replay, start] = useState(false);
+  const [section, switchTo] = useState('Scorecard');
   return (
     <>
       <h2>
         {past.h.home} vs {past.h.away} · {new Date(past.h.completedAt).toLocaleString()}
       </h2>
       <div className="plot-controls">
-        <button onClick={() => start(!replay)}>{replay ? 'Full scorecard' : 'Replay match'}</button>
+        {['Scorecard', 'Commentary', 'Analysis'].map((x) => (
+          <button
+            key={x}
+            aria-pressed={!replay && section === x}
+            onClick={() => {
+              start(false);
+              switchTo(x);
+            }}
+          >
+            {x}
+          </button>
+        ))}
+        <button
+          onClick={() => {
+            switchTo('Scorecard');
+            start(!replay);
+          }}
+        >
+          {replay ? 'Full scorecard' : 'Replay match'}
+        </button>
         <button onClick={back}>Return to live</button>
       </div>
       {replay ? (
         <Timeline fixture={past.h} />
+      ) : section === 'Commentary' ? (
+        <Commentary cycleId={past.h.cycleId} />
+      ) : section === 'Analysis' ? (
+        <ArchiveAnalysis card={past.data} />
       ) : (
         <>
           <FinalReport past={past} />
           <ResultCard past={past} />
           <Card card={past.data} />
-          <ArchiveAnalysis card={past.data} />
         </>
       )}
     </>
   );
 }
-import { Analytics as ArchiveAnalysis } from './Analytics.jsx';
 
 function Timeline({ fixture }) {
   const { cycleId } = fixture;

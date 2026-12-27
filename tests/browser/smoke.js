@@ -23,6 +23,7 @@ test('local production stack: signup, predict, moderate chat and ask', async (t)
   }
   const send = () => page.getByLabel('Send', { exact: true }).click();
   await page.goto(base);
+  await page.locator('.feature').first().click();
   await click('Sign in');
   await click('New fan? Create an account');
   await page.getByLabel('Display name').fill('Smoke test fan');
@@ -47,3 +48,4 @@ test('local production stack: signup, predict, moderate chat and ask', async (t)
   await submit('/ask', 200, send);
   await page.getByText(/Current innings/).waitFor();
 });
+

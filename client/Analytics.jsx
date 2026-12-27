@@ -1,3 +1,4 @@
+import { endpoints } from './api.js';
 import React, { useEffect, useMemo, useState } from 'react';
 import { analyse } from '../shared/analytics.js';
 
@@ -225,7 +226,7 @@ function Innings({ cycleId, innings, live }) {
     (source.seq ? extra[0]?.seq !== source.seq + 1 : extra[0]?.legalBefore > 0);
   useEffect(() => {
     const ctrl = new AbortController();
-    fetch('/api/matches/demo/analytics?cycleId=' + cycleId + '&innings=' + innings + '&facts=1', {
+    fetch(endpoints + '/analytics?cycleId=' + cycleId + '&innings=' + innings + '&facts=1', {
       signal: ctrl.signal,
     })
       .then((r) => {

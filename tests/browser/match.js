@@ -32,7 +32,7 @@ test('Chrome: reset answers across real transitions, recover history, cache scor
   await stalled.routeWebSocket('**/ws?*', socket => {
     if (++connections > 1) socket.connectToServer();
   });
-  await stalled.goto('http://127.0.0.1:' + server.address().port);
+  await stalled.goto('http://127.0.0.1:' + server.address().port+'/#Match');
   await stalled.getByText(/Catching up/i).first().waitFor({timeout:5000});
   await stalled.locator('.heading .live').waitFor({timeout:16000});
   assert.ok(connections >= 2);
@@ -63,7 +63,7 @@ test('Chrome: reset answers across real transitions, recover history, cache scor
   });
   await page.goto('http://127.0.0.1:'+server.address().port+'/api/health');
   await page.evaluate(()=>caches.open('krikbuzz-live-3').then(c=>c.put('/old',new Response('stale'))));
-  await page.goto('http://127.0.0.1:' + server.address().port);
+  await page.goto('http://127.0.0.1:' + server.address().port+'/#Match');
   await page.waitForSelector('.score');
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   assert.equal(await page.evaluate(()=>caches.has('krikbuzz-live-3')),false);
@@ -136,6 +136,11 @@ test('Chrome: reset answers across real transitions, recover history, cache scor
   await page.locator('button.row').first().click();
   await page.waitForSelector('table');
   assert.equal(await page.locator('.card > table').count(), 4);
+  await click('Commentary');
+  await page.locator('.archive-lines article').first().waitFor();
+  await click('Innings 2');
+  await page.locator('.archive-lines article').first().waitFor();
+  await click('Scorecard');
   await click('Create result card');
   await wait('Save result image');
   await click('Replay match');
@@ -181,3 +186,4 @@ test('Chrome: reset answers across real transitions, recover history, cache scor
       ', historical and offline tables rendered',
   );
 });
+

@@ -134,10 +134,30 @@ export function matchesRouter(options) {
       estimates:await estimates(db,id,high,2147483647)};
   }));
   router.get('/:id/analytics',consistent((db,m,q)=>analytics(db,pool,m,q)));
-  router.get('/:id/scorecard',consistent((db,m,q) => {
+  router.get('/:id/commentary',consistent(async (db,m,q)=>{
+    if(typeof q.cycleId!=='string'||!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(q.cycleId))return false;
+    const {rows}=await db.query(`SELECT b.seq, i.number AS innings,b.legal_before,b.total_runs,
+      b.extra_type,b.dismissed,b.score_after,b.wickets_after,p.name AS batter,v.name AS bowler,c.line
+      FROM balls b JOIN innings i ON i.id=b.innings_id JOIN players p ON p.id=b.striker
+      JOIN players v ON v.id=b.bowler LEFT JOIN commentaries c ON c.match_id=b.match_id AND c.seq=b.seq
+      WHERE b.match_id=$1 AND b.cycle_id=$2 ORDER BY b.seq`,[m.id,q.cycleId]);
+    return {lines:rows.map(b=>({
+      seq:toSequence(b.seq),innings:b.innings,over:Math.floor(b.legal_before/6),ball:b.legal_before%6+1,
+      batter:b.batter,bowler:b.bowler,score:b.score_after+'/'+b.wickets_after,
+      mark:b.dismissed?'W':b.extra_type||b.total_runs,
+      line:b.line??(b.dismissed?'Wicket.':b.total_runs===0?'Dot ball.':b.total_runs===1?'One run.':b.total_runs+' runs.')
+    }))};
+  }));
+  router.get('/:id/scorecard',consistent(async (db,m,q) => {
     const id = q.cycleId ?? m.current_cycle_id;
     if (typeof id !== 'string' || !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) return false;
-    return id===m.current_cycle_id ? cachedCard(pool,db,m) : scorecard(db,m,id);
+    if(id===m.current_cycle_id) return cachedCard(pool,db,m);
+    const card=await scorecard(db,m,id);
+    if(!card)return null;
+    const {rows:[fixture]}=await db.query(`SELECT c.id AS "cycleId",h.name AS home,a.name AS away,
+      c.completed_at AS "completedAt" FROM match_cycles c JOIN teams h ON h.id=c.home_team_id
+      JOIN teams a ON a.id=c.away_team_id WHERE c.match_id=$1 AND c.id=$2`,[m.id,id]);
+    return {...card,fixture};
   }));
   router.get('/:id/history',consistent(async (db,m,q) => {
     let limit,offset;
@@ -145,10 +165,15 @@ export function matchesRouter(options) {
     catch { return false; }
     if (!limit || limit>100) return false;
     const {rows} = await db.query(`SELECT c.id AS "cycleId",h.name AS home,a.name AS away,c.result,
+      c.home_team_id AS "homeId",owner.slug AS "matchId",
+      (SELECT json_agg(json_build_object('runs',i.state->'runs','wickets',i.state->'wickets','balls',i.state->'balls') ORDER BY i.number)
+       FROM innings i WHERE i.cycle_id=c.id) AS scores,
       c.completed_at AS "completedAt" FROM match_cycles c JOIN teams h ON h.id=c.home_team_id
-      JOIN teams a ON a.id=c.away_team_id WHERE c.match_id=$1 AND c.status='completed'
-      ORDER BY c.completed_at DESC,c.id DESC LIMIT $2 OFFSET $3`,[m.id,limit,offset]);
+      JOIN teams a ON a.id=c.away_team_id JOIN matches owner ON owner.id=c.match_id
+      WHERE ($4::boolean OR c.match_id=$1) AND c.status='completed'
+      ORDER BY c.completed_at DESC,c.id DESC LIMIT $2 OFFSET $3`,[m.id,limit,offset,q.scope==='all']);
     return {matchId:m.slug,history:rows,limit,offset};
   }));
   return router;
 }
+

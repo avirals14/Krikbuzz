@@ -1,3 +1,4 @@
+import { matchId } from './api.js';
 import { useEffect, useState } from 'react';
 
 export function useMatch(api) {
@@ -6,7 +7,8 @@ export function useMatch(api) {
   useEffect(() => {
     let disposed = false,
       ws,
-      timer, watchdog,
+      timer,
+      watchdog,
       last,
       cycle,
       retries = 0,
@@ -41,7 +43,13 @@ export function useMatch(api) {
     function retry() {
       if (disposed) return;
       clearTimeout(watchdog);
-      state(!navigator.onLine ? 'Offline' : retries ? 'Sync failed. Retrying… Reload if this persists.' : 'Reconnecting');
+      state(
+        !navigator.onLine
+          ? 'Offline'
+          : retries
+            ? 'Sync failed. Retrying… Reload if this persists.'
+            : 'Reconnecting',
+      );
       clearTimeout(timer);
       const delay = Math.min(10000, 500 * 2 ** Math.min(retries++, 5));
       timer = setTimeout(connect, delay * (0.5 + Math.random() * 0.5));
@@ -55,7 +63,9 @@ export function useMatch(api) {
         (location.protocol === 'https:' ? 'wss' : 'ws') +
           '://' +
           location.host +
-          '/ws?matchId=demo&rich=1&since=' +
+          '/ws?matchId=' +
+          encodeURIComponent(matchId) +
+          '&rich=1&since=' +
           last,
       ));
       // Only a synchronized rich snapshot proves the server speaks this protocol.

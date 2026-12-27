@@ -1,3 +1,5 @@
+import './type.css';
+import { Board } from './Board.jsx';
 import { Community, Rankings } from './Community.jsx';
 import { Archive, Scenario } from './Replay.jsx';
 import { Analytics } from './Analytics.jsx';
@@ -5,7 +7,7 @@ import { useMatch } from './useMatch.js';
 import React, { useState, useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-  Radio,
+  House,
   History,
   Trophy,
   Bell,
@@ -21,6 +23,7 @@ import { api, saved, endpoints } from './api.js';
 import { Sheet, Player, CompactScore, Forecast, Brand, Profile } from './Product.jsx';
 import './style.css';
 import './product.css';
+import './matchday.css';
 
 const flags = import.meta.glob(
   '../node_modules/flag-icons/flags/4x3/{in,au,gb-eng,nz,pk,za,lk}.svg',
@@ -46,6 +49,14 @@ function Flag({ team }) {
 const mark = (b) => (b.isWicket ? 'W' : b.extraType || b.runs);
 function Chip({ b }) {
   return <span className={'chip c' + mark(b)}>{mark(b)}</span>;
+}
+function currentPage() {
+  const path = location.hash.slice(1).split('/')[0];
+  return ['Match', 'History', 'Leaderboard', 'Profile'].includes(path) ? path : 'Matches';
+}
+function nav(name) {
+  location.hash = name;
+  window.scrollTo(0, 0);
 }
 function App() {
   const [mode, changeMode] = useState(localStorage.commentaryMode || 'professional');
@@ -81,19 +92,34 @@ function App() {
   const card = latestCard?.cycleId === m?.cycleId ? latestCard : null;
   const recap = u?.recap?.cycleId === m?.cycleId ? u?.recap : null;
   const selected = useRef(null);
+  useEffect(() => {
+    function route() {
+      selected.current = null;
+      view(null);
+      setPage(currentPage());
+      if (location.hash.startsWith('#History/')) {
+        const id = location.hash.split('/')[1];
+        if (/^[a-f0-9-]{36}$/i.test(id)) selectPast({ cycleId: id });
+      }
+      window.scrollTo(0, 0);
+    }
+    route();
+    addEventListener('hashchange', route);
+    return () => removeEventListener('hashchange', route);
+  }, []);
   async function selectPast(h) {
     const request = (selected.current = {});
     view({ loading: true });
     try {
       const data = await api('/scorecard?cycleId=' + h.cycleId);
-      if (selected.current === request) view({ data, h });
+      if (selected.current === request) view({ data, h: data.fixture || h });
     } catch {
       if (selected.current === request) view({ error: true });
     }
   }
   const [fan, setFan] = useState(saved),
     [modal, show] = useState(false),
-    [page, nav] = useState('Match'),
+    [page, setPage] = useState(currentPage),
     [tab, select] = useState('Live feed'),
     [past, view] = useState(null),
     [alert, setAlert] = useState(localStorage.alerts === 'on');
@@ -153,19 +179,19 @@ function App() {
     <>
       <header>
         <div className="wrap bar">
-          <button className="brand" onClick={() => nav('Match')}>
+          <button className="brand" onClick={() => nav('Matches')}>
             <Brand /> Krikbuzz
           </button>
           <nav>
             {[
-              ['Match', Radio],
+              ['Matches', House],
               ['Leaderboard', Trophy],
               ['History', History],
               ['Profile', UserRound],
             ].map(([name, I]) => (
               <button
                 key={name}
-                aria-pressed={name === page}
+                aria-pressed={name === page || (name === 'Matches' && page === 'Match')}
                 onClick={() => {
                   nav(name);
                   window.scrollTo(0, 0);
@@ -225,12 +251,20 @@ function App() {
       </header>
       {m && <CompactScore match={m} status={status} team={team.name} page={page} />}
       <main className="wrap" data-page={page}>
-        {!m ? (
+        {page === 'Matches' ? (
+          <Board
+            {...{ m, card, status, probability, history, historyError, Flag }}
+            open={(h) => nav('History/' + h.cycleId)}
+          />
+        ) : !m && page !== 'History' ? (
           <section className="box">
             {mError ? 'Match unavailable. Reconnecting…' : 'Loading the match…'}
           </section>
         ) : (
           <>
+            <button className="back-link" onClick={() => nav('Matches')}>
+              ← All matches
+            </button>
             <div className="heading">
               <h1>
                 {page === 'Match' ? (
@@ -241,11 +275,13 @@ function App() {
                   page
                 )}
               </h1>
-              <span className={status === 'Live' ? 'live' : 'offline'} role="status">
-                ● {status}
-              </span>
+              {page === 'Match' && (
+                <span className={status === 'Live' ? 'live' : 'offline'} role="status">
+                  ● {status}
+                </span>
+              )}
             </div>
-            {status !== 'Live' && m.recent.at(-1)?.timestamp && (
+            {status !== 'Live' && m?.recent.at(-1)?.timestamp && (
               <p>Last delivery · {new Date(m.recent.at(-1).timestamp).toLocaleString()}</p>
             )}
             {page === 'Profile' ? (
@@ -502,17 +538,26 @@ function App() {
                   </>
                 ) : (
                   <>
-                    {history?.history.map((h) => (
-                      <button className="row" key={h.cycleId} onClick={() => selectPast(h)}>
-                        <span>
-                          <Flag team={h.home} />
-                          {h.home} <em>v</em> {h.away}
-                        </span>
-                        <time>{new Date(h.completedAt).toLocaleString()}</time>
-                        <ChevronRight />
-                      </button>
-                    ))}
-                    {!history?.history.length && (
+                    {!past?.data &&
+                      history?.history.map((h) => (
+                        <button
+                          className="row"
+                          key={h.cycleId}
+                          onClick={() =>
+                            location.hash === '#History/' + h.cycleId
+                              ? selectPast(h)
+                              : nav('History/' + h.cycleId)
+                          }
+                        >
+                          <span>
+                            <Flag team={h.home} />
+                            {h.home} <em>v</em> {h.away}
+                          </span>
+                          <time>{new Date(h.completedAt).toLocaleString()}</time>
+                          <ChevronRight />
+                        </button>
+                      ))}
+                    {!past && !history?.history.length && (
                       <p>
                         {historyError
                           ? 'History unavailable.'

@@ -211,3 +211,11 @@ See the [architecture diagrams](ARCHITECTURE.md), [simulator guide](docs/SIMULAT
 - 27 December 2026 — Codex implemented and tested the advanced branch. The [verification log](docs/ADVANCED-ROADMAP.md) tracks changes, local measurements and limitations.
 
 - 27 December 2026 — Codex redesigned the React client around an illustrated pavilion scoreboard, match-day navigation, win estimates and scorebook tables. The preview used simulated data in headless Chromium. No API or setup changes.
+
+- 27 December 2026 — Codex added Matchday, match switching, historical commentary and browser checks. The design walkthrough used sample data. Run the database-backed browser suite against the full stack before deploying.
+
+## Matchday
+
+Open / for the match list. Select a fixture to open /?match=SLUG#Match. The selected stream (demo by default) uses the rich socket. Other score snapshots refresh every 15 seconds. Admin sandboxes are labelled separately. Search filters loaded team names. Older matches extends the results list. The History tab lists the selected stream's ten latest games.
+
+A completed game links to /?match=SLUG#History/CYCLE_UUID. GET /api/matches/:id/history includes innings scores and accepts scope=all for the combined results list. GET /api/matches/:id/commentary?cycleId=UUID returns ordered deliveries from that stream and cycle with stored commentary or a factual fallback. Offline scorecards remain scoped to demo. Manrope and Barlow Condensed are bundled under the included OFL licenses. No new environment variables or migrations are required.
