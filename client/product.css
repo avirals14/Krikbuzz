@@ -790,3 +790,27 @@ article time {
 }
 
 .feed:has(.style-options) { overflow: visible; }
+
+.pick-breakdown {
+  border-top: var(--rule);
+  padding-top: 14px;
+  margin-top: 14px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.pick-breakdown dl > div, .pick-breakdown dd {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.pick-breakdown dl > div { margin-top: 10px; }
+.pick-breakdown dt { width: 5em; }
+.pick-breakdown dd { flex: 1; font-weight: 700; }
+.pick-breakdown dd span {
+  flex: 1;
+  height: 6px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--edge);
+}
+.pick-breakdown i { display: block; height: 100%; background: var(--accent); }

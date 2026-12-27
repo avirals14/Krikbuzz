@@ -52,7 +52,7 @@ export function Performance({ board }) {
     </>
   );
 }
-export function Community({ data, m, fan, login }) {
+export function Community({ data, m, fan, login, prediction }) {
   const [message, set] = useState('');
   async function act(body) {
     if (!fan) return login();
@@ -68,6 +68,7 @@ export function Community({ data, m, fan, login }) {
     }
   }
   if (data?.cycleId !== m.cycleId) return null;
+  const total = Object.values(data.picks ?? {}).reduce((sum, n) => sum + n, 0);
   return (
     <section className="box community">
       <h2>In the stands</h2>
@@ -88,14 +89,29 @@ export function Community({ data, m, fan, login }) {
         ))}
       </div>
       <small role="status">{message}</small>
-      <p>Open over · community picks</p>
-      <div>
-        {['0-5', '6-10', '11+'].map((k) => (
-          <span key={k}>
-            {k} <b>{data.picks?.[k] ?? 0}</b>　
-          </span>
-        ))}
-      </div>
+      {prediction?.cycleId === m.cycleId && (
+        <section className="pick-breakdown">
+          <b>Community picks · Over {prediction.over}</b>
+          {total === 0 ? (
+            <p>No predictions yet for this over.</p>
+          ) : (
+            <dl>
+              {['0-5', '6-10', '11+'].map(bucket => {
+                const count = data.picks[bucket] ?? 0;
+                return (
+                  <div key={bucket}>
+                    <dt>{bucket.replace('-', '–')} runs</dt>
+                    <dd>
+                      <span aria-hidden="true"><i style={{width: (count / total) * 100 + '%'}} /></span>
+                      {count} {count === 1 ? 'pick' : 'picks'}
+                    </dd>
+                  </div>
+                );
+              })}
+            </dl>
+          )}
+        </section>
+      )}
     </section>
   );
 }

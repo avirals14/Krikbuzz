@@ -509,6 +509,7 @@ function App() {
                   <Community
                     key={m.cycleId}
                     data={community}
+                    prediction={u?.prediction}
                     m={m}
                     fan={fan}
                     login={() => show(true)}
