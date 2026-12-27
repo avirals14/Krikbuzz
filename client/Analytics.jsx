@@ -88,19 +88,50 @@ function Series({ a }) {
       </figcaption>
       <details>
         <summary>Over-by-over figures</summary>
-        <Grid
-          labels={['Over', 'Runs', 'W', 'Total', 'CRR', 'RRR']}
-          rows={rows.map((o) => [
-            o.over,
-            o.runs,
-            o.wickets,
-            o.end.runs,
-            o.end.current,
-            o.end.required,
-          ])}
-        />
+        <OverFigures rows={rows} />
       </details>
     </figure>
+  );
+}
+
+function OverFigures({ rows }) {
+  const peak = Math.max(1, ...rows.map(o => o.runs));
+  const rate = n => n == null ? '–' : n.toFixed(2);
+  return (
+    <div className="over-book">
+      <table aria-label="Over-by-over figures">
+        <thead>
+          <tr>
+            <th scope="col">Over</th>
+            <th scope="col">Runs</th>
+            <th scope="col" aria-label="Wickets">W</th>
+            <th scope="col">Score</th>
+            <th scope="col" title="Current run rate">CRR</th>
+            <th scope="col" title="Required run rate">RRR</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(o => (
+            <tr key={o.over}>
+              <th scope="row">{o.over}{o.balls < 6 && <sup>*</sup>}</th>
+              <td>
+                <div className="over-runs">
+                  <span aria-hidden="true"><i style={{width: (100 * o.runs / peak) + '%'}} /></span>
+                  <b>{o.runs}</b>
+                </div>
+              </td>
+              <td>{o.wickets ? <b className="wicket-count">{o.wickets}</b> : '0'}</td>
+              <td><strong>{o.end.runs}/{o.end.wickets}</strong></td>
+              <td>{rate(o.end.current)}</td>
+              <td>{rate(o.end.required)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="over-key">CRR · Current run rate　 RRR · Required run rate
+        {rows.at(-1)?.balls < 6 && <span>* Partial over</span>}
+      </div>
+    </div>
   );
 }
 
@@ -143,10 +174,11 @@ export function Analysis({ a, names }) {
         {a.projection != null && !a.done ? ' · At this pace ' + a.projection + ' runs' : ''}
       </small>
       <Series a={a} />
-      <p>
-        Boundaries {pct(a.totals.boundaryPct)} · Dots {pct(a.totals.dotPct)} · Rotation{' '}
-        {pct(a.totals.rotationPct)}
-      </p>
+      <dl className="innings-metrics">
+        <div><dt>Boundaries</dt><dd>{pct(a.totals.boundaryPct)}</dd></div>
+        <div><dt>Dot balls</dt><dd>{pct(a.totals.dotPct)}</dd></div>
+        <div><dt>Rotation</dt><dd>{pct(a.totals.rotationPct)}</dd></div>
+      </dl>
       <h3>Phases</h3>
       <Grid
         labels={['Phase', 'Balls', 'Runs', 'W', 'Rate']}

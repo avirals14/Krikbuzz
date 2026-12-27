@@ -877,3 +877,51 @@ button.login,
   .view-strip button { font-size: 11px; }
   .transport svg { display: none; }
 }
+
+.over-book {
+  container-type: inline-size;
+  overflow-x: auto;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 12px;
+}
+.over-book :is(th,td) { padding: 10px 12px; white-space: nowrap; }
+.over-book thead th { font-size: 11px; color: var(--muted); }
+.over-book tbody th { background: transparent; color: var(--ink); font: inherit; font-weight: 700; }
+.over-book tr > :nth-child(2) { width: 30%; }
+.over-book tr > :nth-child(3) { text-align: center; color: var(--muted); }
+.over-book tbody tr:hover { background: var(--soft); }
+.over-book sup { color: var(--blue); }
+.over-runs { display: flex; align-items: center; justify-content: end; gap: 12px; }
+.over-runs b { min-width: 2ch; }
+.over-runs span { flex: 1; background: var(--soft); border-radius: 4px; }
+.over-runs i { display: block; background: var(--accent); height: 5px; border-radius: 4px; }
+.wicket-count {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: var(--blue);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+.over-key { color: var(--muted); font-size: 12px; margin-top: 10px; }
+.over-key span { display: block; }
+.innings-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: var(--soft);
+  padding: 14px 0;
+  margin: 16px 0 22px;
+  text-align: center;
+  border-radius: 10px;
+}
+.innings-metrics div + div { border-left: var(--rule); }
+.innings-metrics dt { color: var(--muted); font-size: clamp(11px, 1.4vw, 13px); }
+.innings-metrics dd { font: 700 clamp(20px, 2vw, 26px) var(--display); }
+@container (max-width: 510px) {
+  .over-book :is(th,td) { padding: 9px 3px; font-size: 12px; }
+  .over-book thead th { font-size: 10px; letter-spacing: 0; }
+  .over-book tr > :nth-child(2) { width: 20%; }
+  .over-runs { gap: 4px; }
+  .over-key { font-size: 11px; }
+}
