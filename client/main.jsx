@@ -60,6 +60,9 @@ function nav(name) {
   location.hash = name;
   window.scrollTo(0, 0);
 }
+function TeamName({ name }) {
+  return <span className="team-name"><Flag team={name} />{name}</span>;
+}
 function App() {
   const [mode, changeMode] = useState(localStorage.commentaryMode || 'professional');
   const [dark, theme] = useState(
@@ -552,7 +555,7 @@ function App() {
                         >
                           <span>
                             <Flag team={h.home} />
-                            {h.home} <em>v</em> {h.away}
+                            {h.home} <em>v</em> <Flag team={h.away} />{h.away}
                           </span>
                           <time>{new Date(h.completedAt).toLocaleString()}</time>
                           <ChevronRight />
@@ -574,6 +577,7 @@ function App() {
                       )}
                       {past?.data && (
                         <Archive
+                          TeamName={TeamName}
                           key={past.data.cycleId}
                           past={past}
                           back={() => {

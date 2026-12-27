@@ -93,25 +93,28 @@ export function Scenario({ scope = {}, pause = () => {} }) {
   );
 }
 
-function FinalReport({ past }) {
+function FinalReport({ past, TeamName }) {
   const { result, innings } = past.data;
   const names = [past.h.home, past.h.away];
   return (
     <section>
       <h3>
-        {result.tie
-          ? 'Tied match'
-          : names[innings.findIndex((i) => i.team === result.winner)] +
-            ' won by ' +
-            (result.wickets ? result.wickets + ' wickets' : result.runs + ' runs')}
+        {result.tie ? (
+          'Tied match'
+        ) : (
+          <>
+            <TeamName name={names[innings.findIndex((i) => i.team === result.winner)]} /> won by{' '}
+            {result.wickets ? result.wickets + ' wickets' : result.runs + ' runs'}
+          </>
+        )}
       </h3>
       {innings.map((i, n) => {
         const top = [...i.batting].sort((a, b) => b.runs - a.runs)[0];
         const best = [...i.bowling].sort((a, b) => b.wickets - a.wickets || a.runs - b.runs)[0];
         return (
           <p key={n}>
-            Innings {n + 1} · {names[n]} {i.score.runs}/{i.score.wickets} · Top score {top.name}{' '}
-            {top.runs} ({top.balls})
+            Innings {n + 1} · <TeamName name={names[n]} /> {i.score.runs}/{i.score.wickets} · Top
+            score {top.name} {top.runs} ({top.balls})
             {best?.wickets > 0
               ? ' · ' + best.name + ' took ' + best.wickets + ' for ' + best.runs
               : ''}
@@ -121,13 +124,14 @@ function FinalReport({ past }) {
     </section>
   );
 }
-export function Archive({ past, back }) {
+export function Archive({ past, back, TeamName }) {
   const [section, switchTo] = useState('Scorecard');
   const replay = section === 'Replay match';
   return (
     <>
-      <h2>
-        {past.h.home} vs {past.h.away} · {new Date(past.h.completedAt).toLocaleString()}
+      <h2 className="fixture-heading">
+        <TeamName name={past.h.home} /> vs <TeamName name={past.h.away} />
+        <time dateTime={past.h.completedAt}>{new Date(past.h.completedAt).toLocaleString()}</time>
       </h2>
       <div className="replay-tools">
         <button onClick={() => switchTo(replay ? 'Scorecard' : 'Replay match')}>
@@ -149,14 +153,14 @@ export function Archive({ past, back }) {
         </div>
       )}
       {replay ? (
-        <Timeline fixture={past.h} />
+        <Timeline fixture={past.h} TeamName={TeamName} />
       ) : section === 'Commentary' ? (
         <Commentary cycleId={past.h.cycleId} />
       ) : section === 'Analysis' ? (
         <ArchiveAnalysis card={past.data} />
       ) : (
         <>
-          <FinalReport past={past} />
+          <FinalReport past={past} TeamName={TeamName} />
           <ResultCard past={past} />
           <Card card={past.data} />
         </>
@@ -165,7 +169,7 @@ export function Archive({ past, back }) {
   );
 }
 
-function Timeline({ fixture }) {
+function Timeline({ fixture, TeamName }) {
   const { cycleId } = fixture;
   const [data, set] = useState(null),
     [cursor, seek] = useState(0),
@@ -221,8 +225,9 @@ function Timeline({ fixture }) {
       </p>
       {odds && (
         <p>
-          Simulation estimate · {fixture.home} {(100 * odds.home).toFixed(1)}% · {fixture.away}{' '}
-          {(100 * odds.away).toFixed(1)}% · Tie {(100 * odds.tie).toFixed(1)}%
+          Simulation estimate · <TeamName name={fixture.home} /> {(100 * odds.home).toFixed(1)}% ·{' '}
+          <TeamName name={fixture.away} /> {(100 * odds.away).toFixed(1)}% · Tie{' '}
+          {(100 * odds.tie).toFixed(1)}%
         </p>
       )}
       <input

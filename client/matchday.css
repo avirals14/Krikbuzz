@@ -925,3 +925,22 @@ button.login,
   .over-runs { gap: 4px; }
   .over-key { font-size: 11px; }
 }
+
+#archive-detail .fixture-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.fixture-heading time {
+  margin-left: auto;
+  font: 500 13px manrope, sans-serif;
+  color: var(--muted);
+  text-transform: none;
+}
+.team-name { display: inline-flex; align-items: center; gap: .36em; white-space: nowrap; }
+.team-name .flag { width: 1.3em; height: .95em; }
+@media (max-width: 640px) {
+  .fixture-heading time { flex-basis: 100%; }
+  #archive-detail .fixture-heading { font-size: clamp(16px, 5vw, 22px); gap: 6px; }
+}
