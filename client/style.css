@@ -63,10 +63,10 @@ button {
   outline: 3px solid #f58242;
   outline-offset: 2px;
 }
+a:hover,
 button:hover:enabled,
 summary:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
+  text-decoration: none;
 }
 input,
 select {
