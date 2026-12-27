@@ -488,6 +488,102 @@ function Card({ card, teams }) {
     </div>
   ));
 }
+function LiveCricket() {
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    let disposed = false;
+    const controller = new AbortController();
+    async function refresh() {
+      try {
+        const response = await fetch('/api/live/cricket', { signal: controller.signal });
+        if (!response.ok) throw new Error('Live scores unavailable');
+        const value = await response.json();
+        if (!disposed) {
+          setData(value);
+          setFailed(false);
+        }
+      } catch {
+        if (!disposed && !controller.signal.aborted) setFailed(true);
+      } finally {
+        if (!disposed) setLoading(false);
+      }
+    }
+    refresh();
+    const timer = setInterval(refresh, 60_000);
+    return () => {
+      disposed = true;
+      clearInterval(timer);
+      controller.abort();
+    };
+  }, [retry]);
+  return (
+    <section className="box live-cricket">
+      <h2>
+        <Activity /> Live cricket
+        <small>Refreshes every 60 seconds</small>
+      </h2>
+      {loading && !data && <p role="status">Loading live scores…</p>}
+      {failed && (
+        <p role="alert">
+          Live scores are temporarily unavailable.{' '}
+          <button className="link" onClick={() => { setLoading(true); setRetry((n) => n + 1); }}>
+            Retry
+          </button>
+        </p>
+      )}
+      {data?.matches.length === 0 && <p>No live cricket matches right now.</p>}
+      {data?.matches.map((match) => (
+        <article
+          className="live-match"
+          key={match.url || match.home + '-' + match.away + match.time}
+          aria-label={`${match.home} versus ${match.away}, ${match.statusText || match.status}`}
+        >
+          <div className="live-match-heading">
+            <span className={match.status === 'live' ? 'live' : 'offline'}>
+              {match.statusText || match.status}
+            </span>
+            <span>{match.competition}</span>
+          </div>
+          <div className="live-match-teams">
+            <div>
+              {match.homeLogo?.startsWith('https://img.thesports.com/') && (
+                <img src={match.homeLogo} alt="" loading="lazy" />
+              )}
+              <b>{match.home}</b>
+              <strong>{match.homeScore}</strong>
+            </div>
+            <div>
+              {match.awayLogo?.startsWith('https://img.thesports.com/') && (
+                <img src={match.awayLogo} alt="" loading="lazy" />
+              )}
+              <b>{match.away}</b>
+              <strong>{match.awayScore}</strong>
+            </div>
+          </div>
+          {(match.homeInnings.length > 0 || match.awayInnings.length > 0) && (
+            <p className="innings-detail">
+              Innings: {[...match.homeInnings, ...match.awayInnings]
+                .map((innings) => `${innings.runs}/${innings.wickets} (${innings.overs})`)
+                .join(' · ')}
+            </p>
+          )}
+          {match.url && (
+            <a href={match.url} target="_blank" rel="noreferrer">
+              <span className="sr-only">View {match.home} versus {match.away} on SportScore</span>
+              Match details <ArrowUpRight size={14} />
+            </a>
+          )}
+        </article>
+      ))}
+      <a className="sportscore-credit" href="https://sportscore.com/" target="_blank" rel="noreferrer">
+        Powered by SportScore
+      </a>
+    </section>
+  );
+}
 function App() {
   const {
     m,
@@ -573,6 +669,7 @@ function App() {
           <nav>
             {[
               ['Match', Radio],
+              ['Live cricket', Activity],
               ['Leaderboard', Trophy],
               ['History', History],
             ].map(([name, I]) => (
@@ -614,7 +711,7 @@ function App() {
         </div>
       </header>
       <main className="wrap">
-        {!m ? (
+        {!m && page !== 'Live cricket' ? (
           <section className="box">
             {mError ? 'Match unavailable. Reconnecting…' : 'Loading the match…'}
           </section>
@@ -622,9 +719,13 @@ function App() {
           <>
             <div className="heading">
               <h1>{page === 'Match' ? 'Match centre' : page}</h1>
-              <span className={status === 'Live' ? 'live' : 'offline'} role="status">
-                ● {status}
-              </span>
+              {page === 'Live cricket' ? (
+                <span className="live">SportScore feed</span>
+              ) : (
+                <span className={status === 'Live' ? 'live' : 'offline'} role="status">
+                  ● {status}
+                </span>
+              )}
             </div>
             {page === 'Match' ? (
               <div className="layout">
@@ -770,6 +871,8 @@ function App() {
                   />
                 </aside>
               </div>
+            ) : page === 'Live cricket' ? (
+              <LiveCricket />
             ) : (
               <section className="box">
                 {page === 'Leaderboard' ? (

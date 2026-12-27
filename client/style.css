@@ -449,6 +449,58 @@ input {
 .card {
   padding: 20px;
 }
+.live-cricket {
+  max-width: 900px;
+  margin: 0 auto;
+}
+.live-match {
+  display: block;
+  padding: 18px 0;
+}
+.live-match-heading,
+.live-match-teams > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.live-match-heading {
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 13px;
+}
+.live-match-teams {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+}
+.live-match-teams > div {
+  min-width: 0;
+}
+.live-match-teams img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+.live-match-teams strong {
+  margin-left: auto;
+  font-size: 18px;
+}
+.innings-detail {
+  font-size: 12px !important;
+}
+.live-match a,
+.sportscore-credit {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--blue);
+  font-size: 13px;
+  text-decoration: underline;
+}
+.sportscore-credit {
+  margin-top: 10px;
+  font-weight: 700;
+}
 h3 {
   font-weight: 700;
   margin-bottom: 12px;
